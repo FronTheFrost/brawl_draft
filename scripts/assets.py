@@ -8,6 +8,9 @@ import json, os, sys, time, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, "assets", "brawlers")
 INDEX_F = os.path.join(ROOT, "assets", "brawlers.json")
+MAP_DIR = os.path.join(ROOT, "assets", "maps")
+MAP_INDEX_F = os.path.join(ROOT, "assets", "maps.json")
+DATA_F = os.path.join(ROOT, "data.json")
 BASE = os.environ.get("BS_API_BASE", "https://bsproxy.royaleapi.dev/v1").rstrip("/")
 KEY = os.environ.get("BRAWL_API_KEY", "")
 UA = {"User-Agent": "brawl_draft (github.com/FronTheFrost/brawl_draft)"}
@@ -18,6 +21,53 @@ def get(url, headers=None, raw=False):
     with urllib.request.urlopen(req, timeout=30) as r:
         data = r.read()
     return data if raw else json.loads(data)
+
+
+def is_img(data):
+    return len(data) > 500 and (data[:4] in (b"\x89PNG", b"RIFF") or data[:3] == b"\xff\xd8\xff")
+
+
+def maps():
+    """경쟁전 맵 이미지: data.json 에 있는 맵만."""
+    try:
+        with open(DATA_F, encoding="utf-8") as f:
+            want = set(json.load(f)["maps"])
+    except Exception:
+        want = set()
+    items = []
+    for api in ("https://api.brawlify.com/v1/maps", "https://api.brawlapi.com/v1/maps"):
+        try:
+            items = get(api).get("list", [])
+            break
+        except Exception as e:
+            print(api, "실패:", e)
+    os.makedirs(MAP_DIR, exist_ok=True)
+    index = {}
+    try:
+        with open(MAP_INDEX_F, encoding="utf-8") as f:
+            index = json.load(f)
+    except Exception:
+        pass
+    for m in items:
+        name = m.get("name")
+        if name not in want or (name in index and os.path.exists(os.path.join(ROOT, index[name]))):
+            continue
+        mid = m["id"]
+        for u in [m.get("imageUrl"), f"https://cdn.brawlify.com/maps/regular/{mid}.png"]:
+            if not u:
+                continue
+            try:
+                data = get(u, raw=True)
+                if is_img(data):
+                    with open(os.path.join(MAP_DIR, f"{mid}.png"), "wb") as f:
+                        f.write(data)
+                    index[name] = f"assets/maps/{mid}.png"
+                    break
+            except Exception:
+                pass
+    with open(MAP_INDEX_F, "w", encoding="utf-8") as f:
+        json.dump(index, f, ensure_ascii=False, indent=0)
+    print(f"맵 이미지 {len(index)}개, 없는 맵: {sorted(want - set(index))}")
 
 
 def main():
@@ -72,4 +122,5 @@ def main():
 
 
 if __name__ == "__main__":
+    maps()
     main()
