@@ -204,6 +204,7 @@ const MODEKO={"Knockout":"녹아웃","Bounty":"바운티","Brawl Ball":"브롤 �
 let KO={},MAPKO={},IMG={};
 const $=id=>document.getElementById(id);
 const ko=n=>KO[n]||n,mn=k=>MAPKO[k]||k;
+const jo=(w,a,b)=>{const c=w.charCodeAt(w.length-1);const has=c>=0xAC00&&c<=0xD7A3?(c-0xAC00)%28>0:/[0-9LMNRlmnr]$/.test(w);return w+(has?a:b)};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hue=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return h};
 const av=n=>IMG[n]?`<img class="av" src="${esc(IMG[n])}" alt="" loading="lazy">`:`<span class="av" style="background:hsl(${hue(n)} 65% 42%)">${esc(ko(n)[0])}</span>`;
@@ -310,7 +311,7 @@ const dpp=x=>(x>=0?'+':'')+(x*100).toFixed(1)+'%p';
 function why(n,foes,mates){
   const out=[];
   for(const e of foes){const v=vsInfo(map,n,e);if(v.has)out.push(`${ko(e)}전 ${pct(v.wr)}`)}
-  for(const u of mates){const v=synInfo(map,n,u);if(v.has&&Math.abs(v.res)>.04)out.push(`${ko(u)}와 조합 ${v.res>0?'좋음':'나쁨'}`)}
+  for(const u of mates){const v=synInfo(map,n,u);if(v.has&&Math.abs(v.res)>.04)out.push(`${jo(ko(u),'과','와')} 조합 ${v.res>0?'좋음':'나쁨'}`)}
   return out;
 }
 function renderRecs(){
@@ -369,7 +370,7 @@ function renderBrawler(){
   const md=MAPS[map].mode;$('vsHead').textContent=`상성 · ${mn(map)}`;
   const V=D.vs[md];
   if((!V||!Object.keys(V).length)&&!(D.vsMap&&D.vsMap[map])){$('vsWrap').style.display='none';$('vsNote').textContent='상성 데이터는 마스터+ 자동 수집이 시작되면 채워집니다.';return}
-  $('vsWrap').style.display='';$('vsNote').textContent=`${mn(map)}에서 ${ko(n)}이(가) 상대 팀 브롤러를 만났을 때의 보정 승률. ${MODEKO[md]} 전체 상성에서 출발해, 이 맵에서 만난 판 수만큼 맵 기록 쪽으로 옮긴 값입니다.`;
+  $('vsWrap').style.display='';$('vsNote').textContent=`${mn(map)}에서 ${jo(ko(n),'이','가')} 상대 팀 브롤러를 만났을 때의 보정 승률. ${MODEKO[md]} 전체 상성에서 출발해, 이 맵에서 만난 판 수만큼 맵 기록 쪽으로 옮긴 값입니다.`;
   const L=ALL.filter(e=>e!==n).map(e=>({e,v:vs(map,n,e)})).filter(x=>x.v&&x.v.g+x.v.gm>=20).sort((a,b)=>b.v.wr-a.v.wr);
   const row=({e,v})=>`<div class="rec">${av(e)}<span><b>${esc(ko(e))}</b><br><span class="why">${vsLbl(v)}</span></span><span class="num">${pct(v.wr)}</span></div>`;
   $('vsGood').innerHTML=L.slice(0,5).map(row).join('')||'<p class="mut">기록 부족</p>';
@@ -408,7 +409,7 @@ function banList(tk){
   rows.forEach(r=>{r.score=wh*r.zhold+wt*r.zthreat+.35*r.zuse;r.kind=wt*r.zthreat>wh*r.zhold&&r.victims.length?'counter':'blind'});
   return rows.sort((a,b)=>b.score-a.score);
 }
-const banWhy=x=>x.kind==='counter'?`상대 마지막 카운터픽 후보 · 우리 ${x.victims.map(ko).join(', ')}에게 강함`:`카운터 ${ko(x.best)}를 붙여도 ${ko(x.n)} 기준 ${pct(x.hold)}`;
+const banWhy=x=>x.kind==='counter'?`상대 마지막 카운터픽 후보 · 우리 ${x.victims.map(ko).join(', ')} 상대로 강함`:`카운터 ${jo(ko(x.best),'을','를')} 붙여도 ${ko(x.n)} 기준 ${pct(x.hold)}`;
 function advance(U,E,tk,from,to){
   U=[...U];E=[...E];tk=new Set(tk);if(from>=to)return{U,E,tk,seq:[]};
   const seq=rollout(U,E,tk,from).seq.slice(0,to-from);
@@ -438,7 +439,7 @@ function buildGuide(){
       const b=advance(S.us,S.them,tk,st,ei);
       const opts=ALL.filter(n=>!b.tk.has(n)&&stats(map,n).games>=20&&!stats(map,n).joker).map(n=>[n,prob(b.U,[...b.E,n])]).sort((x,y)=>x[1]-y[1]).slice(0,10)
         .map(([n])=>{const t=new Set(b.tk);t.add(n);return{n,p:rollout(b.U,[...b.E,n],t,ei+1).p}}).sort((x,y)=>x.p-y.p).slice(0,3);
-      const rows=opts.map(o=>{const t=new Set(b.tk);t.add(o.n);const a2=advance(b.U,[...b.E,o.n],t,ei+1,ms);const r=bestAt(a2.U,a2.E,a2.tk,ms,1)[0];return r?gi(r.n,pct(r.p),`상대가 ${ko(o.n)} 고르면`):''}).join('');
+      const rows=opts.map(o=>{const t=new Set(b.tk);t.add(o.n);const a2=advance(b.U,[...b.E,o.n],t,ei+1,ms);const r=bestAt(a2.U,a2.E,a2.tk,ms,1)[0];return r?gi(r.n,pct(r.p),`상대가 ${jo(ko(o.n),'을','를')} 고르면`):''}).join('');
       box.push(`<div class="gb"><b>상대가 이렇게 나오면</b><div class="mutd">상대 전체 ${ei+1}픽에서 나올 수 있는 위험한 픽별 내 대응</div>${rows}</div>`);
     }
   }else if(st>ms){
