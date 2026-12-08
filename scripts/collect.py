@@ -170,7 +170,7 @@ def collect():
 
 
 def aggregate(rows):
-    maps, glob, vs, vsm = {}, {}, {}, {}
+    maps, glob, vs, vsm, sy, sym = {}, {}, {}, {}, {}, {}
     times = []
     for _, t, mode, mp, w, l, _r in rows:
         times.append(t)
@@ -188,10 +188,20 @@ def aggregate(rows):
                     s = T.setdefault(x + "|" + y, [0, 0])
                     s[0] += 1 if a == x else 0
                     s[1] += 1
+        # 같은 팀 조합(시너지): [이긴 판, 판 수]
+        Y, YM = sy.setdefault(MODES[mode], {}), sym.setdefault(mp, {})
+        for team, won in ((w, 1), (l, 0)):
+            for i in range(3):
+                for j in range(i + 1, 3):
+                    k = "|".join(sorted((team[i], team[j])))
+                    for T in (Y, YM):
+                        s = T.setdefault(k, [0, 0]); s[0] += won; s[1] += 1
     for M in maps.values():
         M["b"] = sorted(([n, *s] for n, s in M["b"].items()), key=lambda r: -r[2])
     vs = {m: {k: s for k, s in V.items() if s[1] >= VS_MIN_GAMES} for m, V in vs.items()}
     vsm = {m: {k: s for k, s in V.items() if s[1] >= VSMAP_MIN_GAMES} for m, V in vsm.items()}
+    sy = {m: {k: s for k, s in V.items() if s[1] >= VS_MIN_GAMES} for m, V in sy.items()}
+    sym = {m: {k: s for k, s in V.items() if s[1] >= VSMAP_MIN_GAMES} for m, V in sym.items()}
     fmt = lambda s: f"{s[0:4]}-{s[4:6]}-{s[6:8]}"
     return {
         "meta": {
@@ -203,6 +213,8 @@ def aggregate(rows):
         "global": sorted(([n, *s] for n, s in glob.items()), key=lambda r: -r[2]),
         "vs": vs,
         "vsMap": vsm,
+        "syn": sy,
+        "synMap": sym,
     }
 
 

@@ -107,7 +107,7 @@ img.av{object-fit:contain;background:light-dark(#fff1b3,#2c2a1a)}
 .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;background:light-dark(#efe7c8,#2d2d33);margin-left:4px;vertical-align:1px}
 </style>
 <section class="band" style="padding-top:0"><div class="wrap two">
- <div class="panel"><h2>밴 추천</h2><p class="mut" style="margin-top:0">상대가 자주 고르면서 이 맵에서 많이 이기는 순. 한 명씩 1밴씩 나눠 쓰세요.</p><div id="banRec"></div></div>
+ <div class="panel"><h2>밴 추천</h2><p class="mut" style="margin-top:0">우리가 가장 잘 받아치는 브롤러를 골라도 우위가 남는, 카운터가 마땅치 않은 픽 순. 자주 나오는 브롤러일수록 위로. 한 명씩 1밴씩 나눠 쓰세요.</p><div id="banRec"></div></div>
  <div class="panel"><h2 id="pickHead">픽 추천</h2><p class="mut" style="margin-top:0" id="pickSub">이 맵 승률(표본 보정) 순. 밴·픽된 브롤러는 빠집니다.</p><div id="pickRec"></div></div>
 </div></section>
 
@@ -146,9 +146,9 @@ tr.jk td{opacity:.55}
 <li>수집 방식: 브롤스타즈 공식 API의 전투 기록에서 경쟁전 경기만 골라, 6명 모두 마스터 1 이상(랭크 번호 19~22)인 경기만 집계합니다. 4시간마다 자동 갱신되고, 최근 14일 경기만 씁니다.</li>
 <li>보정 승률: 그 맵의 마스터+ 승률이 기본입니다. 판 수가 적으면 같은 모드의 마스터+ 승률, 그것도 적으면 그 브롤러의 마스터+ 전체 승률 쪽으로 당깁니다(각 단계 가상 150판). 전체 승률은 다시 50% 쪽으로 가상 1000판만큼 당겨서, 적게 쓰이는 브롤러가 숙련자 몇 명 덕에 높게 뜨지 않게 했습니다. 전체 랭크 통계는 더 이상 쓰지 않습니다.</li>
 <li>조커픽: 사용률 2% 미만 브롤러는 숙련자 원챔이나 상황 카운터픽으로 이긴 경기가 많아 승률이 부풀기 쉽습니다. 그래서 픽 추천 순위와 표에서 아래로 빼고 '조커픽'으로 따로 표시합니다.</li>
-<li>밴 점수 = (보정 승률 − 50%) × (사용률 + 5%). 상대가 실제로 들고 올 확률과 위험도를 같이 봅니다.</li>
-<li>상성: 모드 전체에서 10판 이상 만난 기록을 출발점으로 삼고, 그 맵에서 실제로 만난 판 수만큼 맵 기록 쪽으로 옮깁니다(맵 기록 40판이면 반반). 상대 픽이 들어오면 우리 브롤러 × 상대 브롤러 모든 조합을 보는데, 기록이 없는 조합은 상성 없음(0)으로 칩니다. 픽 추천에 "상성 2/3"처럼 몇 개 조합에 데이터가 있었는지 표시합니다. 같은 팀 조합 시너지는 아직 반영하지 않습니다.</li>
-<li>예상 승률은 보정 승률의 로짓 합에 상성 보정을 더한 근사치입니다. 조합 시너지와 플레이어 실력은 반영하지 않습니다.</li>
+<li>밴 추천: 그 브롤러를 상대가 골랐을 때 우리가 낼 수 있는 최선의 카운터와 맞붙여, 그래도 상대에게 남는 우위가 큰 순서입니다(사용률이 높을수록 가중).</li>
+<li>상성·시너지: 두 브롤러가 반대 팀(상성) 또는 같은 팀(시너지)으로 만난 판에서, 각자의 맵 승률로 예상되는 결과보다 얼마나 더 이겼는지를 잽니다. 기록이 적으면 "차이 없음" 쪽으로 강하게 당기고(모드 가상 150판, 맵 가상 60판), 모드 기록에서 맵 기록 쪽으로 옮겨 갑니다.</li><li>픽 추천: 1-2-2-1 순서를 따라 남은 픽을 끝까지 내다봅니다. 양쪽 모두 상대의 다음 대응까지 고려해 최선을 고른다고 가정하고(차례마다 유력 후보 3명씩 탐색), 이 픽을 했을 때 최종 예상 승률이 높은 순서로 보여 줍니다. 그래서 1픽은 받아치기 어려운 픽, 마지막 픽은 순수 카운터픽이 위로 옵니다.</li>
+<li>예상 승률은 각 브롤러 맵 승률에 상성(우리×상대 9쌍)과 시너지(같은 팀 3쌍씩)를 더한 근사치입니다. 플레이어 실력은 반영하지 않습니다.</li>
 <li>드래프트 순서: 밴 6개(팀당 3) 후 픽 1-2-2-1.</li>
 <li>이름은 게임 공식 한국어 표기, 브롤러 이미지는 Brawlify 공개 이미지입니다.</li>
 <li>This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: <a href="https://www.supercell.com/fan-content-policy">www.supercell.com/fan-content-policy</a>.</li>
@@ -163,7 +163,7 @@ const ko=n=>KO[n]||n,mn=k=>MAPKO[k]||k;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hue=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return h};
 const av=n=>IMG[n]?`<img class="av" src="${esc(IMG[n])}" alt="" loading="lazy">`:`<span class="av" style="background:hsl(${hue(n)} 65% 42%)">${esc(ko(n)[0])}</span>`;
-const K=500,KV=100;
+const K=500;
 const logit=p=>Math.log(p/(1-p)),sig=x=>1/(1+Math.exp(-x));
 const pct=x=>(x*100).toFixed(1)+'%';
 const tierOf=a=>a>=.55?'S+':a>=.535?'S':a>=.52?'A':a>=.5?'B':a>=.48?'C':'D';
@@ -179,18 +179,57 @@ function stats(map,n){
   const adj=(w+ma*K3)/(g+K3),use=g/M.battles;
   return{onMap:g>0,wr:g?w/g:null,use,games:g,adj,tier:tierOf(adj),joker:use<JOKER}
 }
-// 상성: 모드 상성을 출발점으로, 그 맵에서 실제로 만난 판 수만큼 맵 상성 쪽으로 옮긴다.
-const KM=40;
-function vsRaw(T,a,b){if(!T)return null;const[x,y]=a<b?[a,b]:[b,a];const s=T[x+'|'+y];return s?{w:a===x?s[0]:s[1]-s[0],g:s[1]}:null}
-function vs(mp,a,b){
-  const mo=vsRaw(D.vs[MAPS[mp].mode],a,b),mm=vsRaw((D.vsMap||{})[mp],a,b);
-  if(!mo&&!mm)return null;
-  const base=mo?(mo.w+.5*KV)/(mo.g+KV):.5;
-  return{wr:mm?(mm.w+base*KM)/(mm.g+KM):base,g:mo?mo.g:0,gm:mm?mm.g:0};
+// ── 상성 엔진 ──────────────────────────────────────────────
+// 1:1 상성(상대 팀)과 조합 시너지(같은 팀)를 "개인 승률로 예상되는 것보다 얼마나 더 이기나(로짓)"로 잰다.
+// 기록이 적으면 0(상성 없음) 쪽으로, 모드 기록 → 맵 기록 순으로 옮겨 간다.
+const KV=150,KM=60,W_VS=.5,W_SY=.5;
+const _vc=new Map(),_sc=new Map();
+function pairRaw(T,a,b){if(!T)return null;const[x,y]=a<b?[a,b]:[b,a];const s=T[x+'|'+y];return s?{w:a===x?s[0]:s[1]-s[0],g:s[1]}:null}
+function synRaw(T,a,b){if(!T)return null;const s=T[a<b?a+'|'+b:b+'|'+a];return s?{w:s[0],g:s[1]}:null}
+const L_=(mp,n)=>{const k=mp+'|'+n;let v=_sc.get(k);if(v===undefined){v=logit(stats(mp,n).adj);_sc.set(k,v)}return v};
+function blend(exp,mo,mm){const base=mo?(mo.w+exp*KV)/(mo.g+KV):exp;return mm?(mm.w+base*KM)/(mm.g+KM):base}
+function vsInfo(mp,a,b){
+  const k='v'+mp+'|'+a+'|'+b;let o=_vc.get(k);if(o)return o;
+  const d=L_(mp,a)-L_(mp,b),mo=pairRaw(D.vs[MAPS[mp].mode],a,b),mm=pairRaw((D.vsMap||{})[mp],a,b);
+  const wr=blend(sig(d),mo,mm);o={wr,res:logit(wr)-d,g:mo?mo.g:0,gm:mm?mm.g:0,has:!!(mo||mm)};_vc.set(k,o);return o;
 }
+function synInfo(mp,a,b){
+  const k='s'+mp+'|'+(a<b?a+'|'+b:b+'|'+a);let o=_vc.get(k);if(o)return o;
+  const d=L_(mp,a)+L_(mp,b),mo=synRaw((D.syn||{})[MAPS[mp].mode],a,b),mm=synRaw((D.synMap||{})[mp],a,b);
+  const wr=blend(sig(d),mo,mm);o={wr,res:logit(wr)-d,g:mo?mo.g:0,gm:mm?mm.g:0,has:!!(mo||mm)};_vc.set(k,o);return o;
+}
+const vs=(mp,a,b)=>{const v=vsInfo(mp,a,b);return v.has?v:null};
 const vsLbl=v=>v.gm?`맵 ${v.gm}판·모드 ${v.g}판`:`모드 ${v.g}판`;
-// 상성 잔차: 두 브롤러의 맵 보정 승률로 예상되는 결과보다 얼마나 더 이기나
-function resid(map,a,b){const v=vs(map,a,b);if(!v)return 0;return logit(v.wr)-(logit(stats(map,a).adj)-logit(stats(map,b).adj))}
+// 우리 팀 U vs 상대 팀 E 의 우리 승률
+function prob(U,E,mp=map){
+  let x=0;for(const u of U)x+=L_(mp,u);for(const e of E)x-=L_(mp,e);
+  for(const u of U)for(const e of E)x+=W_VS*vsInfo(mp,u,e).res;
+  for(let i=0;i<U.length;i++)for(let j=i+1;j<U.length;j++)x+=W_SY*synInfo(mp,U[i],U[j]).res;
+  for(let i=0;i<E.length;i++)for(let j=i+1;j<E.length;j++)x-=W_SY*synInfo(mp,E[i],E[j]).res;
+  return sig(x);
+}
+// 실제로 나올 법한 후보: 이 맵 사용률 상위 28명(조커픽 제외)
+const _pool=new Map();
+function basePool(mp){let p=_pool.get(mp);if(!p){p=ALL.map(n=>({n,u:stats(mp,n).use})).filter(x=>x.u>=JOKER).sort((a,b)=>b.u-a.u).slice(0,28).map(x=>x.n);_pool.set(mp,p)}return p}
+// 남은 픽을 끝까지 내다본다(미니맥스). 양쪽 모두 상대의 다음 대응까지 고려해 최선을 고른다고 가정.
+// 계산량 때문에 각 차례마다 지금 당장 좋아 보이는 후보 BEAM명만 깊게 본다.
+const BEAM=3;
+function search(U,E,tk,i){
+  const ord=ORDER();
+  if(i>=6)return{p:prob(U,E),seq:[]};
+  const us=ord[i]==='us';
+  const c=[];for(const n of basePool(map)){if(tk.has(n))continue;c.push([n,us?prob([...U,n],E):prob(U,[...E,n])])}
+  if(!c.length)return{p:prob(U,E),seq:[]};
+  c.sort((x,y)=>us?y[1]-x[1]:x[1]-y[1]);
+  let best=null;
+  for(const[n]of c.slice(0,BEAM)){
+    tk.add(n);const r=us?search([...U,n],E,tk,i+1):search(U,[...E,n],tk,i+1);tk.delete(n);
+    if(!best||(us?r.p>best.p:r.p<best.p))best={p:r.p,seq:[[ord[i],n],...r.seq]};
+  }
+  return best;
+}
+function rollout(U,E,tk,st){return search([...U],[...E],new Set(tk),st)}
+const step=()=>S.us.length+S.them.length;
 
 let mode,map,fpUs=true,hist=[],S={bans:[],us:[],them:[]};
 const save=()=>{try{localStorage.setItem('bsdraft',JSON.stringify({map,fpUs}))}catch(e){}};
@@ -208,11 +247,6 @@ function slot(n,on,i){
   const s=stats(map,n);
   return`<div class="slot full">${av(n)}<span><span class="nm">${esc(ko(n))}</span><br><span class="sub">${s.onMap?'맵 승률 '+pct(s.wr):'추정 '+pct(s.adj)}</span></span></div>`
 }
-function teamProb(){
-  let x=S.us.reduce((s,n)=>s+logit(stats(map,n).adj),0)-S.them.reduce((s,n)=>s+logit(stats(map,n).adj),0);
-  for(const a of S.us)for(const b of S.them)x+=resid(map,a,b)/3;
-  return sig(x);
-}
 function renderBoard(){
   const c=cur();
   $('bans').innerHTML=Array.from({length:6},(_,i)=>{const n=S.bans[i];return`<div class="ban${n?' full':''}${!n&&c==='ban'&&i===S.bans.length?' on':''}">${n?esc(ko(n)):'밴 '+(i+1)}</div>`}).join('');
@@ -222,30 +256,58 @@ function renderBoard(){
   $('themSlots').innerHTML=[0,1,2].map(i=>slot(S.them[i],to[i],i+1)).join('');
   $('stepTxt').textContent=c==='ban'?`밴 ${S.bans.length+1}/6 입력`:c==='us'?'우리 팀 픽 차례':c==='them'?'상대 팀 픽 차례 (상대가 고른 브롤러 입력)':'드래프트 완료';
   $('q').disabled=!c;
-  const p=teamProb();$('pct').textContent=pct(p);$('bar').style.width=(p*100)+'%';
-  $('pctNote').textContent=next?`우리 ${S.us.length}명 vs 상대 ${S.them.length}명${D.vs[MAPS[map].mode]?' · 상성 반영':''}`:'픽을 넣으면 계산됩니다';
+  const now=prob(S.us,S.them),proj=next<6?rollout(S.us,S.them,taken(),next).p:now;
+  $('pct').textContent=pct(proj);$('bar').style.width=(proj*100)+'%';
+  $('pctNote').textContent=next<6?`남은 픽을 양쪽이 최선으로 고른다고 가정한 예상 · 지금 픽만 보면 ${pct(now)}`:'상성·조합 시너지 반영 최종 예상';
   $('fpUs').setAttribute('aria-pressed',fpUs);$('fpThem').setAttribute('aria-pressed',!fpUs);
   $('fpUs').classList.toggle('pri',fpUs);$('fpThem').classList.toggle('pri',!fpUs);
 }
-function pickScore(n){let x=logit(stats(map,n).adj);for(const e of S.them)x+=resid(map,n,e)/3;return x}
+const dpp=x=>(x>=0?'+':'')+(x*100).toFixed(1)+'%p';
+// 후보 한 명에 대한 근거: 상대 픽과의 상성, 우리 픽과의 조합
+function why(n,foes,mates){
+  const out=[];
+  for(const e of foes){const v=vsInfo(map,n,e);if(v.has)out.push(`${ko(e)}전 ${pct(v.wr)}`)}
+  for(const u of mates){const v=synInfo(map,n,u);if(v.has&&Math.abs(v.res)>.04)out.push(`${ko(u)}와 조합 ${v.res>0?'좋음':'나쁨'}`)}
+  return out;
+}
 function renderRecs(){
-  const c=cur(),tk=taken(),md=MAPS[map].mode;
-  const bans=ALL.filter(n=>!tk.has(n)).map(n=>{const s=stats(map,n);return{n,s,score:(s.adj-.5)*(s.use+.05)}}).filter(x=>x.score>0).sort((x,y)=>y.score-x.score).slice(0,6);
-  $('banRec').innerHTML=bans.map(({n,s},i)=>`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span><br><span class="why">보정 승률 ${pct(s.adj)} · 사용률 ${pct(s.use)}</span></span><span class="num">${i+1}순위</span>${c==='ban'?`<button data-add="${esc(n)}">밴</button>`:''}</div>`).join('')||'<p class="mut">추천할 밴이 없습니다.</p>';
-  const enemy=c==='them';
-  $('pickHead').textContent=enemy?'상대 예상 픽':'픽 추천';
-  $('pickSub').textContent=enemy?'상대가 들고 올 가능성이 큰 순(사용률). 실제 고른 브롤러를 누르세요.':S.them.length?'맵 승률 + 상대 픽과의 상성 순. 밴·픽된 브롤러는 빠집니다.':'이 맵 승률(표본 보정) 순. 밴·픽된 브롤러는 빠집니다.';
-  let L=ALL.filter(n=>!tk.has(n)).map(n=>({n,s:stats(map,n),sc:pickScore(n)}));
-  let J=[];
-  if(enemy)L=L.sort((a,b)=>b.s.use-a.s.use);
-  else{L.sort((a,b)=>b.sc-a.sc);J=L.filter(x=>x.s.joker&&x.sc>logit(.52)).slice(0,3);L=L.filter(x=>!x.s.joker)}
-  const btn=n=>c&&c!=='ban'?`<button data-add="${esc(n)}">${c==='us'?'픽':'입력'}</button>`:'';
-  const row=({n,s,sc})=>{
-    const nv=S.them.filter(e=>vs(map,n,e)).length;
-    const vv=S.them.map(e=>{const v=vs(map,n,e);return v?`${ko(e)} 상대 ${pct(v.wr)}(${vsLbl(v)})`:null}).filter(Boolean);
-    const vsTxt=!enemy&&S.them.length?` · 상성 ${nv}/${S.them.length}${vv.length?': '+vv.join(', '):' 데이터 없음'}`:'';
-    return`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span><br><span class="why">마스터+ ${s.onMap?`${pct(s.wr)} · ${s.games.toLocaleString()}판`:'기록 없음'} · 사용률 ${pct(s.use)}${esc(vsTxt)}</span></span><span class="num">${pct(enemy?s.use:sig(sc))}</span>${btn(n)}</div>`};
-  $('pickRec').innerHTML=L.slice(0,8).map(row).join('')+(J.length?`<p class="mut" style="margin:12px 0 4px"><b>조커픽 후보</b> · 사용률 ${pct(JOKER)} 미만이라 숙련자·상황픽 쏠림 가능성이 커서 위 순위에서 뺐어요.</p>`+J.map(row).join(''):'');
+  const c=cur(),tk=taken(),st=step(),U=S.us,E=S.them;
+  const btn=(n,l)=>`<button data-add="${esc(n)}">${l}</button>`;
+  // 밴: 우리가 가장 잘 받아치는 픽을 골라도 상대에게 남는 우위가 큰 브롤러(= 카운터가 마땅치 않은 픽)
+  const pool=basePool(map);
+  const bans=pool.filter(n=>!tk.has(n)).map(n=>{
+    let best=null,bp=-1;for(const c2 of pool){if(c2===n||tk.has(c2))continue;const p=prob([c2],[n]);if(p>bp){bp=p;best=c2}}
+    const u=stats(map,n).use;return{n,s:stats(map,n),hold:1-bp,best,score:(1-bp)+.04*Math.min(u,.5)};
+  }).sort((a,b)=>b.score-a.score).slice(0,6);
+  $('banRec').innerHTML=bans.map(({n,s,hold,best},i)=>`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span><br><span class="why">${esc(`가장 좋은 카운터 ${ko(best)}를 붙여도 ${ko(n)} 기준 ${pct(hold)}`)} · 사용률 ${pct(s.use)}</span></span><span class="num">${i+1}순위</span>${c==='ban'?btn(n,'밴'):''}</div>`).join('')||'<p class="mut">추천할 밴이 없습니다.</p>';
+
+  if(c==='ban'||!c){
+    $('pickHead').textContent='픽 추천';
+    $('pickSub').textContent=c?'밴을 다 넣으면 픽 순서에 맞춰 추천합니다.':'드래프트가 끝났습니다. 되돌리기로 다른 픽을 비교해 보세요.';
+    $('pickRec').innerHTML=c?'':`<p class="mut">${U.map(ko).join(', ')} vs ${E.map(ko).join(', ')}</p>`;return;
+  }
+  const enemy=c==='them',ord=ORDER();
+  const enemyLeft=ord.slice(st+1).filter(x=>x==='them').length;
+  const imm=ALL.filter(n=>!tk.has(n)&&stats(map,n).games>=20).map(n=>[n,enemy?-prob(U,[...E,n]):prob([...U,n],E),stats(map,n).joker]).sort((a,b)=>b[1]-a[1]);
+  const cands=[...imm.filter(x=>!x[2]).slice(0,22),...imm.filter(x=>x[2]).slice(0,5)].map(x=>x[0]);
+  const res=cands.map(n=>{const t=new Set(tk);t.add(n);
+    const r=enemy?rollout(U,[...E,n],t,st+1):rollout([...U,n],E,t,st+1);
+    const reply=r.seq.find(x=>x[0]===(enemy?'us':'them'));return{n,s:stats(map,n),p:r.p,reply:reply&&reply[1]}});
+  res.sort((a,b)=>enemy?a.p-b.p:b.p-a.p);
+  const main=res.filter(x=>!x.s.joker).slice(0,8),cut=main.length?main[main.length-1].p:.5;
+  const jok=enemy?[]:res.filter(x=>x.s.joker&&x.p>cut).slice(0,3);
+  if(enemy){
+    $('pickHead').textContent='상대에게 가장 위험한 픽';
+    $('pickSub').textContent='상대가 고르면 우리 예상 승률이 가장 많이 떨어지는 순. 실제로 고른 브롤러를 누르세요.';
+  }else{
+    $('pickHead').textContent=enemyLeft===0?'카운터픽 (상대 조합 확정)':E.length===0?'1픽: 받아치기 어려운 픽':'상성 픽 (다음 상대 대응까지 계산)';
+    $('pickSub').textContent=enemyLeft===0?'상대 3명이 다 보여서 상성과 조합만 보고 고르면 됩니다.':E.length===0?'맵에서 강하면서, 상대가 다음 픽으로 받아쳐도 덜 손해 보는 순. 숫자는 남은 픽을 양쪽이 최선으로 골랐을 때 우리 예상 승률.':`지금 상대 픽을 받아치면서, 이후 상대 ${enemyLeft}픽의 대응까지 계산한 순. 숫자는 최종 예상 승률.`;
+  }
+  const row=({n,s,p,reply})=>{
+    const w=enemy?why(n,U,E):why(n,E,U);
+    let rp='';if(reply){const v=vsInfo(map,n,reply);rp=enemy?` · 우리 대응: ${ko(reply)}`:` · 예상 상대 대응: ${ko(reply)}(${ko(n)} 기준 ${pct(v.wr)})`}
+    return`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span><br><span class="why">${esc((w.length?w.join(' · '):`맵 승률 ${pct(s.adj)}`)+rp)}</span></span><span class="num">${pct(p)}</span>${btn(n,enemy?'입력':'픽')}</div>`};
+  $('pickRec').innerHTML=main.map(row).join('')+(jok.length?`<p class="mut" style="margin:12px 0 4px"><b>조커픽 후보</b> · 사용률 ${pct(JOKER)} 미만이라 숙련자·상황픽 쏠림 가능성이 있어요.</p>`+jok.map(row).join(''):'');
 }
 function bar(w){const x=Math.max(0,Math.min(100,(w*100-40)/30*100));return`<div class="wr"><span class="t"><i style="width:${x}%"></i></span><span>${pct(w)}</span></div>`}
 function renderTable(){
@@ -266,7 +328,7 @@ function renderBrawler(){
   const V=D.vs[md];
   if((!V||!Object.keys(V).length)&&!(D.vsMap&&D.vsMap[map])){$('vsWrap').style.display='none';$('vsNote').textContent='상성 데이터는 마스터+ 자동 수집이 시작되면 채워집니다.';return}
   $('vsWrap').style.display='';$('vsNote').textContent=`${mn(map)}에서 ${ko(n)}이(가) 상대 팀 브롤러를 만났을 때의 보정 승률. ${MODEKO[md]} 전체 상성에서 출발해, 이 맵에서 만난 판 수만큼 맵 기록 쪽으로 옮긴 값입니다.`;
-  const L=ALL.filter(e=>e!==n).map(e=>({e,v:vs(map,n,e)})).filter(x=>x.v&&x.v.g+x.v.gm>=10).sort((a,b)=>b.v.wr-a.v.wr);
+  const L=ALL.filter(e=>e!==n).map(e=>({e,v:vs(map,n,e)})).filter(x=>x.v&&x.v.g+x.v.gm>=20).sort((a,b)=>b.v.wr-a.v.wr);
   const row=({e,v})=>`<div class="rec">${av(e)}<span><b>${esc(ko(e))}</b><br><span class="why">${vsLbl(v)}</span></span><span class="num">${pct(v.wr)}</span></div>`;
   $('vsGood').innerHTML=L.slice(0,5).map(row).join('')||'<p class="mut">기록 부족</p>';
   $('vsBad').innerHTML=L.slice(-5).reverse().map(row).join('')||'<p class="mut">기록 부족</p>';
