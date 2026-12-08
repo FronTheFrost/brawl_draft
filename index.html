@@ -141,10 +141,11 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <h2>데이터와 계산 방식</h2>
 <ul class="mut" style="max-width:80ch;padding-left:18px">
 <li id="srcLine"></li>
-<li>수집 방식: 브롤스타즈 공식 API의 전투 기록에서 경쟁전 경기만 골라, 6명 모두 마스터 1 이상(랭크 번호 19~22)인 경기만 집계합니다. 하루 두 번 자동 갱신되고, 최근 14일 경기만 씁니다.</li>
-<li>보정 승률: 경기 수가 적은 브롤러의 승률을 50% 쪽으로 당겨서(가상 500판 추가) 운 좋은 소수 표본이 1등이 되지 않게 했습니다.</li>
+<li>수집 방식: 브롤스타즈 공식 API의 전투 기록에서 경쟁전 경기만 골라, 6명 모두 마스터 1 이상(랭크 번호 19~22)인 경기만 집계합니다. 4시간마다 자동 갱신되고, 최근 14일 경기만 씁니다.</li>
+<li>보정 승률: 마스터+ 기록에 전체 랭크 통계(seemeta, 138만 판)를 가상 500판만큼 섞은 값입니다. 마스터+ 판 수가 적으면 전체 랭크 쪽, 쌓일수록 마스터+ 쪽 숫자에 가까워집니다. 사용률도 같은 방식(가상 300판)으로 섞습니다.</li>
+<li>조커픽: 사용률 2% 미만 브롤러는 숙련자 원챔이나 상황 카운터픽으로 이긴 경기가 많아 승률이 부풀기 쉽습니다. 그래서 픽 추천 순위에서 빼고 '조커픽 후보'로 따로 보여 줍니다.</li>
 <li>밴 점수 = (보정 승률 − 50%) × (사용률 + 15%). 상대가 실제로 들고 올 확률과 위험도를 같이 봅니다.</li>
-<li>상성: 같은 모드에서 두 브롤러가 서로 반대 팀으로 20판 이상 만난 기록. 상대 픽이 들어오면 픽 추천과 예상 승률에 반영됩니다.</li>
+<li>상성: 같은 모드에서 두 브롤러가 반대 팀으로 20판 이상 만난 기록만 씁니다(맵별이 아니라 모드별). 상대 픽이 들어오면 우리 브롤러 × 상대 브롤러 모든 조합을 보는데, 기록이 없는 조합은 상성 없음(0)으로 칩니다. 픽 추천에 "상성 2/3"처럼 몇 개 조합에 데이터가 있었는지 표시합니다. 같은 팀 조합 시너지는 아직 반영하지 않습니다.</li>
 <li>예상 승률은 보정 승률의 로짓 합에 상성 보정을 더한 근사치입니다. 조합 시너지와 플레이어 실력은 반영하지 않습니다.</li>
 <li>드래프트 순서: 밴 6개(팀당 3) 후 픽 1-2-2-1.</li>
 </ul>
@@ -164,13 +165,21 @@ const pct=x=>(x*100).toFixed(1)+'%';
 const tierOf=a=>a>=.55?'S+':a>=.535?'S':a>=.52?'A':a>=.5?'B':a>=.48?'C':'D';
 let D,MAPS,G={},ALL=[],TOT=0;
 
+// 사전값: 전체 랭크 통계(prior.json). 마스터+ 판 수가 쌓일수록 마스터+ 숫자 쪽으로 옮겨 간다.
+let P={maps:{},global:{}};const KB=300,JOKER=.02,_pc={};
+function prior(map,n){
+  const k=map+'|'+n;if(_pc[k])return _pc[k];
+  const pm=P.maps[map],pg=P.global[n];let out;
+  if(pm&&pm[n])out={wr:pm[n][0],use:pm[n][1]};
+  else if(pm){const v=Object.values(pm);out={wr:Math.min(pg?pg[0]:.47,Math.min(...v.map(x=>x[0]))),use:Math.min(pg?pg[1]:.005,Math.min(...v.map(x=>x[1])))}}
+  else out={wr:pg?pg[0]:.48,use:pg?pg[1]:.005};
+  return _pc[k]=out;
+}
 function stats(map,n){
-  const M=MAPS[map],r=M.idx[n];
-  if(r&&r[2]>0){const[,w,g]=r;const adj=(w+.5*K)/(g+K);return{onMap:true,wr:w/g,use:g/M.battles,games:g,adj,tier:tierOf(adj)}}
-  const gl=G[n];let est=gl?(gl.w+.5*K)/(gl.g+K):.48;
-  if(D.meta.partial)est=Math.min(est,M.floor);
-  const adj=(est*1000+.5*1500)/2500;
-  return{onMap:false,wr:null,use:0,games:0,adj,tier:tierOf(adj)}
+  const M=MAPS[map],r=M.idx[n],w=r?r[1]:0,g=r?r[2]:0,pr=prior(map,n);
+  const adj=(w+pr.wr*K)/(g+K);
+  const use=(g+pr.use*KB)/(M.battles+KB);
+  return{onMap:g>0,wr:g?w/g:null,use,games:g,adj,tier:tierOf(adj),joker:use<JOKER,pw:pr.wr}
 }
 function vs(mode,a,b){
   const V=D.vs[mode];if(!V)return null;
@@ -218,16 +227,22 @@ function renderBoard(){
 function pickScore(n){let x=logit(stats(map,n).adj);for(const e of S.them)x+=resid(map,n,e)/3;return x}
 function renderRecs(){
   const c=cur(),tk=taken(),md=MAPS[map].mode;
-  const bans=MAPS[map].b.filter(b=>!tk.has(b[0])).map(b=>{const s=stats(map,b[0]);return{n:b[0],s,score:(s.adj-.5)*(s.use+.15)}}).sort((x,y)=>y.score-x.score).slice(0,6);
-  $('banRec').innerHTML=bans.map(({n,s},i)=>`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span><br><span class="why">맵 승률 ${pct(s.wr)} · 사용률 ${pct(s.use)}${s.use<.03?' · 드물지만 강함':''}</span></span><span class="num">${i+1}순위</span>${c==='ban'?`<button data-add="${esc(n)}">밴</button>`:''}</div>`).join('')||'<p class="mut">추천할 밴이 없습니다.</p>';
+  const bans=ALL.filter(n=>!tk.has(n)).map(n=>{const s=stats(map,n);return{n,s,score:(s.adj-.5)*(s.use+.15)}}).filter(x=>x.score>0).sort((x,y)=>y.score-x.score).slice(0,6);
+  $('banRec').innerHTML=bans.map(({n,s},i)=>`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span><br><span class="why">보정 승률 ${pct(s.adj)} · 사용률 ${pct(s.use)}</span></span><span class="num">${i+1}순위</span>${c==='ban'?`<button data-add="${esc(n)}">밴</button>`:''}</div>`).join('')||'<p class="mut">추천할 밴이 없습니다.</p>';
   const enemy=c==='them';
   $('pickHead').textContent=enemy?'상대 예상 픽':'픽 추천';
   $('pickSub').textContent=enemy?'상대가 들고 올 가능성이 큰 순(사용률). 실제 고른 브롤러를 누르세요.':S.them.length?'맵 승률 + 상대 픽과의 상성 순. 밴·픽된 브롤러는 빠집니다.':'이 맵 승률(표본 보정) 순. 밴·픽된 브롤러는 빠집니다.';
   let L=ALL.filter(n=>!tk.has(n)).map(n=>({n,s:stats(map,n),sc:pickScore(n)}));
-  L=enemy?L.filter(x=>x.s.onMap).sort((a,b)=>b.s.use-a.s.use):L.sort((a,b)=>b.sc-a.sc||(G[b.n]?.w/G[b.n]?.g||0)-(G[a.n]?.w/G[a.n]?.g||0));
-  $('pickRec').innerHTML=L.slice(0,8).map(({n,s,sc})=>{
-    const vv=S.them.map(e=>{const v=vs(md,n,e);return v?`${ko(e)} 상대 ${pct(v.raw)}`:null}).filter(Boolean);
-    return`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span>${s.onMap?'':'<span class="tag">맵 기록 부족·추정</span>'}<br><span class="why">${s.onMap?`맵 승률 ${pct(s.wr)} · ${s.games.toLocaleString()}판`:'전체 승률 기반'}${vv.length&&!enemy?' · '+esc(vv.join(', ')):''}</span></span><span class="num">${pct(enemy?s.adj:sig(sc))}</span>${c?(c==='ban'?'':`<button data-add="${esc(n)}">${c==='us'?'픽':'입력'}</button>`):''}</div>`}).join('');
+  let J=[];
+  if(enemy)L=L.sort((a,b)=>b.s.use-a.s.use);
+  else{L.sort((a,b)=>b.sc-a.sc);J=L.filter(x=>x.s.joker&&x.sc>logit(.52)).slice(0,3);L=L.filter(x=>!x.s.joker)}
+  const btn=n=>c&&c!=='ban'?`<button data-add="${esc(n)}">${c==='us'?'픽':'입력'}</button>`:'';
+  const row=({n,s,sc})=>{
+    const nv=S.them.filter(e=>vs(md,n,e)).length;
+    const vv=S.them.map(e=>{const v=vs(md,n,e);return v?`${ko(e)} 상대 ${pct(v.raw)}(${v.g}판)`:null}).filter(Boolean);
+    const vsTxt=!enemy&&S.them.length?` · 상성 ${nv}/${S.them.length}${vv.length?': '+vv.join(', '):' 데이터 없음'}`:'';
+    return`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span><br><span class="why">마스터+ ${s.onMap?`${pct(s.wr)} · ${s.games.toLocaleString()}판`:'기록 없음'} · 사용률 ${pct(s.use)}${esc(vsTxt)}</span></span><span class="num">${pct(enemy?s.use:sig(sc))}</span>${btn(n)}</div>`};
+  $('pickRec').innerHTML=L.slice(0,8).map(row).join('')+(J.length?`<p class="mut" style="margin:12px 0 4px"><b>조커픽 후보</b> · 사용률 ${pct(JOKER)} 미만이라 숙련자·상황픽 쏠림 가능성이 커서 위 순위에서 뺐어요.</p>`+J.map(row).join(''):'');
 }
 function bar(w){const x=Math.max(0,Math.min(100,(w*100-40)/30*100));return`<div class="wr"><span class="t"><i style="width:${x}%"></i></span><span>${pct(w)}</span></div>`}
 function renderTable(){
@@ -288,7 +303,8 @@ $('reset').onclick=()=>{S={bans:[],us:[],them:[]};hist=[];renderBoard();renderRe
 $('q').addEventListener('input',showDD);$('q').addEventListener('focus',showDD);
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=$('dd').querySelector('[data-add]');if(b)add(b.dataset.add)}if(e.key==='Escape')$('dd').style.display='none'});
 $('bsel').onchange=renderBrawler;
-fetch('data.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(init).catch(err=>{$('srcNote').textContent='데이터를 불러오지 못했습니다: '+err.message});
+const J=u=>fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.json()});
+Promise.all([J('data.json'),J('prior.json').catch(()=>null)]).then(([d,p])=>{if(p)P=p;init(d)}).catch(err=>{$('srcNote').textContent='데이터를 불러오지 못했습니다: '+err.message});
 }
 </script>
 </body></html>
