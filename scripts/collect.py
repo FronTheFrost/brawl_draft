@@ -30,6 +30,7 @@ RANKED_TYPES = {"soloRanked", "teamRanked"}
 MODES = {"gemGrab": "Gem Grab", "brawlBall": "Brawl Ball", "heist": "Heist",
          "bounty": "Bounty", "hotZone": "Hot Zone", "knockout": "Knockout"}
 SEED_COUNTRIES = ["global", "KR", "JP", "US", "BR", "DE", "FR", "ES", "IT", "TR", "RU", "MX", "PL", "GB", "CN", "TW"]
+RANK_HIST = {}           # 이번 실행에서 본 경쟁전 참가자 랭크 번호 분포(필터 전, 확인용)
 VS_MIN_GAMES = 10      # 모드별 상성: 이 판 수 이상인 조합만 저장
 VSMAP_MIN_GAMES = 4    # 맵별 상성
 
@@ -101,6 +102,8 @@ def extract(owner_tag, log):
         if b.get("result") not in ("victory", "defeat") or not ev.get("map"):
             continue
         ranks = [p["brawler"].get("trophies", 0) for t in teams for p in t]
+        for rk in ranks:
+            RANK_HIST[rk] = RANK_HIST.get(rk, 0) + 1
         if min(ranks) < MIN_RANK:
             continue
         own = 0 if any(p["tag"] == owner_tag for p in teams[0]) else 1
@@ -287,6 +290,8 @@ def aggregate(rows):
             "source": "api", "minRank": MIN_RANK, "battles": len(rows),
             "from": fmt(min(times)) if times else None, "to": fmt(max(times)) if times else None,
             "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "partial": False,
+            "rankHist": {str(k): v for k, v in sorted(RANK_HIST.items())},
+            "minRankHist": {str(k): sum(1 for r in rows if r[6] == k) for k in sorted({r[6] for r in rows})},
         },
         "maps": maps,
         "global": sorted(([n, *s] for n, s in glob.items()), key=lambda r: -r[2]),
