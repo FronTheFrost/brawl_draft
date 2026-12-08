@@ -193,7 +193,7 @@ tr.jk td{opacity:.55}
 <li>밴 추천: 우리가 선픽이면 상대가 6픽으로 우리 픽을 보고 카운터를 칠 수 있으므로, 이 맵에서 우리가 쓸 만한 상위 픽들을 상성으로 잡는 브롤러(카운터 위협)에 큰 비중을 둡니다. 상대가 선픽이면 우리가 마지막에 받아칠 수 있으므로, 최선의 카운터를 붙여도 버티는 브롤러에 큰 비중을 둡니다. 두 점수와 사용률을 표준화해 합칩니다.</li>
 <li>상성·시너지: 두 브롤러가 반대 팀(상성) 또는 같은 팀(시너지)으로 만난 판에서, 각자의 맵 승률로 예상되는 결과보다 얼마나 더 이겼는지를 잽니다. 기록이 적으면 "차이 없음" 쪽으로 강하게 당기고(모드 가상 150판, 맵 가상 60판), 모드 기록에서 맵 기록 쪽으로 옮겨 갑니다.</li><li>픽 추천: 1-2-2-1 순서를 따라 남은 픽을 끝까지 내다봅니다. 양쪽 모두 상대의 다음 대응까지 고려해 최선을 고른다고 가정하고(차례마다 유력 후보 3명씩 탐색), 이 픽을 했을 때 최종 예상 승률이 높은 순서로 보여 줍니다. 그래서 1픽은 받아치기 어려운 픽, 마지막 픽은 순수 카운터픽이 위로 옵니다.</li>
 <li>예상 승률은 각 브롤러 맵 승률에 상성(우리×상대 9쌍)과 시너지(같은 팀 3쌍씩)를 더한 근사치입니다. 플레이어 실력은 반영하지 않습니다.</li>
-<li>드래프트 순서: 밴 6개(팀당 3) 후 픽 1-2-2-1.</li>
+<li>드래프트 순서: 밴 6개(팀당 3) 후 픽 1-2-2-1. 공식 API에는 누가 몇 번째로 픽했는지가 기록되지 않아서, 선픽·후픽 자체가 실제로 얼마나 유리한지는 데이터로 확인할 수 없습니다. 그래서 픽이 나오기 전 예상 승률은 표시하지 않습니다.</li>
 <li>이름은 게임 공식 한국어 표기, 브롤러 이미지는 Brawlify 공개 이미지입니다.</li>
 <li>This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: <a href="https://www.supercell.com/fan-content-policy">www.supercell.com/fan-content-policy</a>.</li>
 </ul>
@@ -304,8 +304,9 @@ function renderBoard(){
   $('stepTxt').textContent=c==='ban'?`밴 ${S.bans.length+1}/6 입력`:c==='us'?'우리 팀 픽 차례':c==='them'?'상대 팀 픽 차례 (상대가 고른 브롤러 입력)':'드래프트 완료';
   $('q').disabled=!c;
   const now=prob(S.us,S.them),proj=next<6?rollout(S.us,S.them,taken(),next).p:now;
-  $('pct').textContent=pct(proj);$('bar').style.width=(proj*100)+'%';
-  $('pctNote').textContent=next<6?`남은 픽을 양쪽이 최선으로 고른다고 가정한 예상 · 지금 픽만 보면 ${pct(now)}`:'상성·조합 시너지 반영 최종 예상';
+  if(next===0){$('pct').textContent='—';$('bar').style.width='50%';$('pctNote').textContent='첫 픽이 나오면 계산해요. 선픽·후픽 자체의 유불리는 데이터로 확인할 수 없어 반영하지 않아요.'}
+  else{$('pct').textContent=pct(proj);$('bar').style.width=(proj*100)+'%';
+  $('pctNote').textContent=next<6?`남은 픽을 양쪽이 최선으로 고른다고 가정한 예상 · 지금 픽만 보면 ${pct(now)}`:'상성·조합 시너지 반영 최종 예상';}
   $('setupSum').textContent=`${mn(map)} · ${fpUs?'우리 선픽':'상대 선픽'} · 나는 우리 팀 ${me}번째(전체 ${mySlot()+1}픽)`;
 }
 const dpp=x=>(x>=0?'+':'')+(x*100).toFixed(1)+'%p';
