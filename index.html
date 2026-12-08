@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>브롤 경쟁전 밴픽 도우미</title>
+<meta name="claude:search" content="브롤스타즈 경쟁전 맵별 밴픽 도우미. 맵을 고르면 최근 30일 랭크 전적 기반으로 밴 추천, 픽 추천, 브롤러별 승률을 보여 주고, 1-2-2-1 드래프트를 따라가며 우리 팀 예상 승률을 계산한다. 노랑과 검정의 게임 UI 느낌의 드래프트 보드.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 게임 로비처럼 시끄럽지만 숫자는 정확하게
+   IDEA: 경쟁전 밴픽 화면 그 자체 - 파랑 vs 빨강 슬롯과 가운데 승률 게이지
+   PICTURE: 드래프트 보드(밴 6칸, 픽 3v3, 예상 승률 미터)
+   COLOUR and TYPE: 브롤 옐로 #ffc800 바탕 띠, 잉크 #121212, 파랑팀 #1f8bff, 빨강팀 #ff3d3d / Lilita One + Noto Sans KR
+   LAYOUT: 맵 선택 → 보드 → 추천 2열 → 맵 표 → 브롤러 조회 */
+:root{color-scheme:light dark;--bg:light-dark(#fff8dc,#121212);--card:light-dark(#ffffff,#1e1e22);--ink:light-dark(#121212,#f5f5f5);--mut:light-dark(#5b5647,#a9a59a);--y:#ffc800;--blu:#1f8bff;--red:#ff3d3d;--ln:light-dark(#e6dcb8,#33333a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.lil{font-family:"Lilita One","Noto Sans KR",sans-serif;font-weight:400;letter-spacing:.01em}
+h2{font-size:26px;margin:0 0 12px;line-height:1.1}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blu);outline-offset:2px}
+.mut{color:var(--mut);font-size:14px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}}
+</style></head><body>
+<style>
+.top{background:var(--y);color:#121212}
+.top h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0;text-wrap:balance}
+.top p{margin:6px 0 0;max-width:68ch}
+.modes{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.modes button{border:2px solid #121212;background:#fff;border-radius:10px;padding:8px 14px;min-height:44px;font-weight:700}
+.modes button[aria-pressed=true]{background:#121212;color:var(--y)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{border:0;background:rgba(0,0,0,.08);border-radius:999px;padding:8px 14px;min-height:44px;color:#121212}
+.chips button[aria-pressed=true]{background:#121212;color:#fff;font-weight:700}
+.chips small{opacity:.7;margin-left:4px}
+</style>
+<header class="band top"><div class="wrap">
+<h1>경쟁전 밴픽 도우미</h1>
+<p>맵을 고르면 최근 30일 랭크 전적으로 밴·픽을 추천하고, 드래프트를 입력하는 대로 우리 팀 예상 승률을 계산합니다.</p>
+<p id="srcNote" style="margin-top:10px;font-weight:700"></p>
+<div class="modes" id="modes" role="group" aria-label="모드"></div>
+<div class="chips" id="chips" role="group" aria-label="맵"></div>
+</div></header>
+
+<style>
+.board{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,280px) minmax(0,1fr);gap:16px;align-items:stretch}
+.team{background:var(--card);border-radius:16px;padding:14px;border:3px solid var(--ln)}
+.team.us{border-color:var(--blu)}.team.them{border-color:var(--red)}
+.team h3{margin:0 0 8px;font-family:"Lilita One","Noto Sans KR";font-weight:400;font-size:20px}
+.us h3{color:var(--blu)}.them h3{color:var(--red)}
+.slot{display:flex;align-items:center;gap:10px;min-height:56px;border-radius:12px;border:2px dashed var(--ln);padding:6px 10px;margin-bottom:8px;width:100%;background:none;text-align:left}
+.slot.on{border:3px solid var(--y);background:light-dark(#fff6cc,#2a2610);animation:pulse 1.2s ease-in-out infinite alternate}
+.slot.full{border-style:solid}
+@keyframes pulse{to{box-shadow:0 0 0 4px rgba(255,200,0,.35)}}
+.av{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-family:"Lilita One";color:#fff;font-size:18px;background:#888}
+.slot .nm{font-weight:700;line-height:1.2}.slot .sub{font-size:13px;color:var(--mut)}
+.slot .x{margin-left:auto;font-size:13px;color:var(--mut)}
+.mid{background:#121212;color:#fff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;justify-content:center;text-align:center}
+.mid .big{font-family:"Lilita One";font-size:clamp(48px,7vw,72px);line-height:1;color:var(--y)}
+.meter{height:14px;border-radius:7px;background:var(--red);overflow:hidden}.meter i{display:block;height:100%;background:var(--blu);transition:width .4s}
+.mid .lbl{font-size:13px;color:#cfcfcf}
+.bans{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:14px}
+.ban{min-height:56px;border-radius:12px;border:2px dashed var(--ln);background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;padding:4px;color:var(--mut)}
+.ban.full{border-style:solid;color:var(--ink);text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px}
+.ban.on{border:3px solid var(--y)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.btn{border:2px solid var(--ink);background:var(--card);border-radius:10px;padding:8px 14px;min-height:44px;font-weight:700}
+.btn.pri{background:var(--y);border-color:var(--y);color:#121212}
+.step{font-weight:700;font-size:17px}
+.pick{position:relative;flex:1 1 220px}
+.pick input{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:2px solid var(--ln);background:var(--card);color:var(--ink);min-height:44px}
+.dd{position:absolute;z-index:5;left:0;right:0;top:100%;background:var(--card);border:2px solid var(--ln);border-radius:10px;max-height:260px;overflow:auto;display:none}
+.dd button{display:flex;gap:8px;width:100%;border:0;background:none;padding:8px 12px;text-align:left;min-height:40px;align-items:center}
+.dd button:hover,.dd button:focus{background:light-dark(#fff1b3,#2c2a1a)}
+@media(max-width:760px){.board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mid{grid-column:1/-1;order:-1}.bans{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<section class="band"><div class="wrap">
+<h2 id="mapTitle">드래프트</h2>
+<div class="mut" id="mapMeta"></div>
+<div class="ctrl">
+ <span class="mut">선픽:</span>
+ <button class="btn" id="fpUs" aria-pressed="true">우리 팀</button>
+ <button class="btn" id="fpThem" aria-pressed="false">상대 팀</button>
+ <button class="btn" id="undo">되돌리기</button>
+ <button class="btn" id="reset">초기화</button>
+</div>
+<div class="bans" id="bans" aria-label="밴 슬롯"></div>
+<div class="board" style="margin-top:14px">
+ <div class="team us"><h3>우리 팀</h3><div id="usSlots"></div></div>
+ <div class="mid"><div class="lbl">우리 팀 예상 승률</div><div class="big" id="pct">50%</div><div class="meter"><i id="bar" style="width:50%"></i></div><div class="lbl" id="pctNote">픽을 넣으면 계산됩니다</div></div>
+ <div class="team them"><h3>상대 팀</h3><div id="themSlots"></div></div>
+</div>
+<div class="ctrl"><span class="step" id="stepTxt"></span>
+ <div class="pick"><input id="q" placeholder="브롤러 검색 (한글/영문)" autocomplete="off" aria-label="브롤러 검색"><div class="dd" id="dd" role="listbox"></div></div>
+</div>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:20px}
+.panel{background:var(--card);border-radius:16px;padding:18px;border:2px solid var(--ln)}
+.rec{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--ln)}
+.rec:last-child{border:0}
+.rec .why{font-size:13px;color:var(--mut)}
+.rec .num{margin-left:auto;text-align:right;white-space:nowrap;font-weight:700}
+.rec button{border:0;background:var(--y);color:#121212;border-radius:8px;padding:6px 10px;min-height:36px;font-weight:700;white-space:nowrap}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;background:light-dark(#efe7c8,#2d2d33);margin-left:4px;vertical-align:1px}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap two">
+ <div class="panel"><h2>밴 추천</h2><p class="mut" style="margin-top:0">상대가 자주 고르면서 이 맵에서 많이 이기는 순. 한 명씩 1밴씩 나눠 쓰세요.</p><div id="banRec"></div></div>
+ <div class="panel"><h2 id="pickHead">픽 추천</h2><p class="mut" style="margin-top:0" id="pickSub">이 맵 승률(표본 보정) 순. 밴·픽된 브롤러는 빠집니다.</p><div id="pickRec"></div></div>
+</div></section>
+
+<style>
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
+th,td{padding:9px 10px;border-bottom:1px solid var(--ln);text-align:left}
+th{font-size:13px;color:var(--mut);font-weight:700}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wr{display:flex;align-items:center;gap:8px}.wr .t{flex:1;height:8px;background:var(--ln);border-radius:4px;min-width:60px;position:relative}
+.wr .t i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--blu)}
+.wr .t::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.4}
+.tier{font-family:"Lilita One";font-size:16px}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2 id="tblHead">맵 브롤러 통계</h2>
+<p class="mut" style="margin-top:0">사용률 = 그 맵 랭크 경기 중 해당 브롤러가 등장한 비율. 막대 가운데 선이 50%.</p>
+<div class="scroll"><table><thead><tr><th>브롤러</th><th>티어</th><th>맵 승률</th><th class="n">보정 승률</th><th class="n">사용률</th><th class="n">경기 수</th><th class="n">전체 승률</th></tr></thead><tbody id="tbl"></tbody></table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>브롤러별 맵 승률</h2>
+<div class="ctrl" style="margin-top:0"><select id="bsel" class="btn" aria-label="브롤러 선택" style="min-width:220px"></select><span class="mut" id="bglob"></span></div>
+<div class="scroll" style="margin-top:12px"><table><thead><tr><th>맵</th><th>모드</th><th>맵 승률</th><th class="n">사용률</th><th class="n">경기 수</th></tr></thead><tbody id="btbl"></tbody></table></div>
+<p class="mut" id="bnote"></p>
+<h3 id="vsHead" style="margin:22px 0 8px">상성</h3>
+<p class="mut" id="vsNote" style="margin-top:0"></p>
+<div class="two" id="vsWrap"><div><b>잘 이기는 상대</b><div id="vsGood"></div></div><div><b>약한 상대 (카운터)</b><div id="vsBad"></div></div></div>
+</div></section>
+
+<style>.foot{border-top:2px solid var(--ln)}.foot li{margin-bottom:6px}</style>
+<footer class="band foot"><div class="wrap">
+<h2>데이터와 계산 방식</h2>
+<ul class="mut" style="max-width:80ch;padding-left:18px">
+<li id="srcLine"></li>
+<li>수집 방식: 브롤스타즈 공식 API의 전투 기록에서 경쟁전 경기만 골라, 6명 모두 마스터 1 이상(랭크 번호 19~22)인 경기만 집계합니다. 하루 두 번 자동 갱신되고, 최근 14일 경기만 씁니다.</li>
+<li>보정 승률: 경기 수가 적은 브롤러의 승률을 50% 쪽으로 당겨서(가상 500판 추가) 운 좋은 소수 표본이 1등이 되지 않게 했습니다.</li>
+<li>밴 점수 = (보정 승률 − 50%) × (사용률 + 15%). 상대가 실제로 들고 올 확률과 위험도를 같이 봅니다.</li>
+<li>상성: 같은 모드에서 두 브롤러가 서로 반대 팀으로 20판 이상 만난 기록. 상대 픽이 들어오면 픽 추천과 예상 승률에 반영됩니다.</li>
+<li>예상 승률은 보정 승률의 로짓 합에 상성 보정을 더한 근사치입니다. 조합 시너지와 플레이어 실력은 반영하지 않습니다.</li>
+<li>드래프트 순서: 밴 6개(팀당 3) 후 픽 1-2-2-1.</li>
+</ul>
+</div></footer>
+<script>
+{
+const MODEKO={"Knockout":"녹아웃","Bounty":"바운티","Brawl Ball":"브롤 볼","Gem Grab":"젬 그랩","Heist":"하이스트","Hot Zone":"핫 존"};
+const KO={"Shelly":"쉘리","Nita":"니타","Colt":"콜트","Bull":"불","Brock":"브록","El Primo":"엘 프리모","Barley":"발리","Poco":"포코","Rosa":"로사","Jessie":"제시","Dynamike":"다이너마이크","Tick":"틱","8-Bit":"8비트","Rico":"리코","Darryl":"대릴","Penny":"페니","Carl":"칼","Jacky":"재키","Gus":"거스","Bo":"보","Emz":"엠즈","Stu":"스튜","Piper":"파이퍼","Pam":"팸","Frank":"프랭크","Bibi":"비비","Bea":"비","Nani":"나니","Edgar":"에드거","Griff":"그리프","Grom":"그롬","Bonnie":"보니","Gale":"게일","Colette":"콜레트","Belle":"벨","Ash":"애쉬","Lola":"롤라","Sam":"샘","Mandy":"맨디","Maisie":"메이시","Hank":"행크","Pearl":"펄","Larry & Lawrie":"래리&로리","Angelo":"안젤로","Berry":"베리","Shade":"셰이드","Mortis":"모티스","Tara":"타라","Gene":"진","Max":"맥스","Mr. P":"미스터 P","Sprout":"스프라우트","Byron":"바이런","Squeak":"스퀵","Lou":"루","Ruffs":"러프스","Buzz":"버즈","Fang":"팽","Eve":"이브","Janet":"재닛","Otis":"오티스","Buster":"버스터","Gray":"그레이","R-T":"R-T","Willow":"윌로우","Doug":"더그","Chuck":"척","Charlie":"찰리","Mico":"미코","Melodie":"멜로디","Lily":"릴리","Clancy":"클랜시","Moe":"모","Juju":"주주","Spike":"스파이크","Crow":"크로우","Leon":"레온","Sandy":"샌디","Amber":"앰버","Meg":"메그","Surge":"서지","Chester":"체스터","Cordelius":"코델리우스","Kit":"키트","Draco":"드라코","Kenji":"켄지","Ollie":"올리"};
+const $=id=>document.getElementById(id);
+const ko=n=>KO[n]||n;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hue=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return h};
+const av=n=>`<span class="av" style="background:hsl(${hue(n)} 65% 42%)">${esc(ko(n)[0])}</span>`;
+const K=500,KV=100;
+const logit=p=>Math.log(p/(1-p)),sig=x=>1/(1+Math.exp(-x));
+const pct=x=>(x*100).toFixed(1)+'%';
+const tierOf=a=>a>=.55?'S+':a>=.535?'S':a>=.52?'A':a>=.5?'B':a>=.48?'C':'D';
+let D,MAPS,G={},ALL=[],TOT=0;
+
+function stats(map,n){
+  const M=MAPS[map],r=M.idx[n];
+  if(r&&r[2]>0){const[,w,g]=r;const adj=(w+.5*K)/(g+K);return{onMap:true,wr:w/g,use:g/M.battles,games:g,adj,tier:tierOf(adj)}}
+  const gl=G[n];let est=gl?gl.w/gl.g:.48;
+  if(D.meta.partial)est=Math.min(est,M.floor);
+  const adj=(est*1000+.5*1500)/2500;
+  return{onMap:false,wr:null,use:0,games:0,adj,tier:tierOf(adj)}
+}
+function vs(mode,a,b){
+  const V=D.vs[mode];if(!V)return null;
+  const[x,y]=a<b?[a,b]:[b,a];const s=V[x+'|'+y];if(!s)return null;
+  const wa=a===x?s[0]:s[1]-s[0];return{wr:(wa+.5*KV)/(s[1]+KV),raw:wa/s[1],g:s[1]};
+}
+// 상성 잔차: 두 브롤러의 맵 보정 승률로 예상되는 결과보다 얼마나 더 이기나
+function resid(map,a,b){const v=vs(MAPS[map].mode,a,b);if(!v)return 0;return logit(v.wr)-(logit(stats(map,a).adj)-logit(stats(map,b).adj))}
+
+let mode,map,fpUs=true,hist=[],S={bans:[],us:[],them:[]};
+const save=()=>{try{localStorage.setItem('bsdraft',JSON.stringify({map,fpUs}))}catch(e){}};
+const ORDER=()=>fpUs?['us','them','them','us','us','them']:['them','us','us','them','them','us'];
+function cur(){if(S.bans.length<6)return'ban';const i=S.us.length+S.them.length;return i<6?ORDER()[i]:null}
+const taken=()=>new Set([...S.bans,...S.us,...S.them]);
+
+function renderModes(){
+  const modes=Object.keys(MODEKO).filter(m=>Object.values(MAPS).some(x=>x.mode===m));
+  $('modes').innerHTML=modes.map(m=>`<button data-m="${esc(m)}" aria-pressed="${m===mode}">${MODEKO[m]}</button>`).join('');
+  $('chips').innerHTML=Object.keys(MAPS).filter(k=>MAPS[k].mode===mode).sort().map(k=>`<button data-k="${esc(k)}" aria-pressed="${k===map}">${esc(k)}</button>`).join('');
+}
+function slot(n,on,i){
+  if(!n)return`<div class="slot${on?' on':''}"><span class="av" style="background:var(--ln)">${i}</span><span class="sub">${on?'지금 선택 중':'대기'}</span></div>`;
+  const s=stats(map,n);
+  return`<div class="slot full">${av(n)}<span><span class="nm">${esc(ko(n))}</span><br><span class="sub">${s.onMap?'맵 승률 '+pct(s.wr):'추정 '+pct(s.adj)}</span></span></div>`
+}
+function teamProb(){
+  let x=S.us.reduce((s,n)=>s+logit(stats(map,n).adj),0)-S.them.reduce((s,n)=>s+logit(stats(map,n).adj),0);
+  for(const a of S.us)for(const b of S.them)x+=resid(map,a,b)/3;
+  return sig(x);
+}
+function renderBoard(){
+  const c=cur();
+  $('bans').innerHTML=Array.from({length:6},(_,i)=>{const n=S.bans[i];return`<div class="ban${n?' full':''}${!n&&c==='ban'&&i===S.bans.length?' on':''}">${n?esc(ko(n)):'밴 '+(i+1)}</div>`}).join('');
+  const next=S.us.length+S.them.length;let ui=0,ti=0;const uo=[],to=[];
+  ORDER().forEach((t,i)=>{const on=i===next&&c!=='ban';if(t==='us'){if(on)uo[ui]=1;ui++}else{if(on)to[ti]=1;ti++}});
+  $('usSlots').innerHTML=[0,1,2].map(i=>slot(S.us[i],uo[i],i+1)).join('');
+  $('themSlots').innerHTML=[0,1,2].map(i=>slot(S.them[i],to[i],i+1)).join('');
+  $('stepTxt').textContent=c==='ban'?`밴 ${S.bans.length+1}/6 입력`:c==='us'?'우리 팀 픽 차례':c==='them'?'상대 팀 픽 차례 (상대가 고른 브롤러 입력)':'드래프트 완료';
+  $('q').disabled=!c;
+  const p=teamProb();$('pct').textContent=pct(p);$('bar').style.width=(p*100)+'%';
+  $('pctNote').textContent=next?`우리 ${S.us.length}명 vs 상대 ${S.them.length}명${D.vs[MAPS[map].mode]?' · 상성 반영':''}`:'픽을 넣으면 계산됩니다';
+  $('fpUs').setAttribute('aria-pressed',fpUs);$('fpThem').setAttribute('aria-pressed',!fpUs);
+  $('fpUs').classList.toggle('pri',fpUs);$('fpThem').classList.toggle('pri',!fpUs);
+}
+function pickScore(n){let x=logit(stats(map,n).adj);for(const e of S.them)x+=resid(map,n,e)/3;return x}
+function renderRecs(){
+  const c=cur(),tk=taken(),md=MAPS[map].mode;
+  const bans=MAPS[map].b.filter(b=>!tk.has(b[0])).map(b=>{const s=stats(map,b[0]);return{n:b[0],s,score:(s.adj-.5)*(s.use+.15)}}).sort((x,y)=>y.score-x.score).slice(0,6);
+  $('banRec').innerHTML=bans.map(({n,s},i)=>`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span><br><span class="why">맵 승률 ${pct(s.wr)} · 사용률 ${pct(s.use)}${s.use<.03?' · 드물지만 강함':''}</span></span><span class="num">${i+1}순위</span>${c==='ban'?`<button data-add="${esc(n)}">밴</button>`:''}</div>`).join('')||'<p class="mut">추천할 밴이 없습니다.</p>';
+  const enemy=c==='them';
+  $('pickHead').textContent=enemy?'상대 예상 픽':'픽 추천';
+  $('pickSub').textContent=enemy?'상대가 들고 올 가능성이 큰 순(사용률). 실제 고른 브롤러를 누르세요.':S.them.length?'맵 승률 + 상대 픽과의 상성 순. 밴·픽된 브롤러는 빠집니다.':'이 맵 승률(표본 보정) 순. 밴·픽된 브롤러는 빠집니다.';
+  let L=ALL.filter(n=>!tk.has(n)).map(n=>({n,s:stats(map,n),sc:pickScore(n)}));
+  L=enemy?L.filter(x=>x.s.onMap).sort((a,b)=>b.s.use-a.s.use):L.sort((a,b)=>b.sc-a.sc||(G[b.n]?.w/G[b.n]?.g||0)-(G[a.n]?.w/G[a.n]?.g||0));
+  $('pickRec').innerHTML=L.slice(0,8).map(({n,s,sc})=>{
+    const vv=S.them.map(e=>{const v=vs(md,n,e);return v?`${ko(e)} 상대 ${pct(v.raw)}`:null}).filter(Boolean);
+    return`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span>${s.onMap?'':'<span class="tag">맵 기록 부족·추정</span>'}<br><span class="why">${s.onMap?`맵 승률 ${pct(s.wr)} · ${s.games.toLocaleString()}판`:'전체 승률 기반'}${vv.length&&!enemy?' · '+esc(vv.join(', ')):''}</span></span><span class="num">${pct(enemy?s.adj:sig(sc))}</span>${c?(c==='ban'?'':`<button data-add="${esc(n)}">${c==='us'?'픽':'입력'}</button>`):''}</div>`}).join('');
+}
+function bar(w){const x=Math.max(0,Math.min(100,(w*100-40)/30*100));return`<div class="wr"><span class="t"><i style="width:${x}%"></i></span><span>${pct(w)}</span></div>`}
+function renderTable(){
+  const M=MAPS[map];
+  $('mapTitle').textContent=`${map} · ${MODEKO[M.mode]}`;
+  $('mapMeta').textContent=`${D.meta.source==='api'?'마스터 1~프로 경쟁전':'전체 랭크 경쟁전(임시)'} ${M.battles.toLocaleString()}판`;
+  $('tblHead').textContent=`${map} 브롤러 통계`;
+  const rows=M.b.filter(b=>b[2]>=(D.meta.partial?0:30)).map(b=>({n:b[0],s:stats(map,b[0])})).sort((a,b)=>b.s.adj-a.s.adj);
+  $('tbl').innerHTML=rows.map(({n,s})=>`<tr><td><b>${esc(ko(n))}</b> <span class="mut">${esc(n)}</span></td><td class="tier">${s.tier}</td><td>${bar(s.wr)}</td><td class="n">${pct(s.adj)}</td><td class="n">${pct(s.use)}</td><td class="n">${s.games.toLocaleString()}</td><td class="n">${G[n]?pct(G[n].w/G[n].g):'-'}</td></tr>`).join('');
+}
+function renderBrawler(){
+  const n=$('bsel').value,g=G[n];
+  $('bglob').textContent=g?`전체 승률 ${pct(g.w/g.g)} · ${g.g.toLocaleString()}판 · 픽률 ${pct(g.g/TOT)}`:'';
+  const rows=Object.entries(MAPS).map(([k,M])=>{const r=M.idx[n];return r&&r[2]>=(D.meta.partial?0:30)?{k,M,r}:null}).filter(Boolean).sort((a,b)=>b.r[1]/b.r[2]-a.r[1]/a.r[2]);
+  $('btbl').innerHTML=rows.map(({k,M,r})=>`<tr><td><b>${esc(k)}</b></td><td>${MODEKO[M.mode]}</td><td>${bar(r[1]/r[2])}</td><td class="n">${pct(r[2]/M.battles)}</td><td class="n">${r[2].toLocaleString()}</td></tr>`).join('')||`<tr><td colspan="5" class="mut">맵 기록이 없습니다.</td></tr>`;
+  $('bnote').textContent=D.meta.partial?'임시 데이터는 맵별 상위 10명만 있어서, 상위권에 든 맵만 보입니다.':'경기 수 30판 이상인 맵만 표시합니다.';
+  const md=MAPS[map].mode;$('vsHead').textContent=`상성 · ${MODEKO[md]}`;
+  const V=D.vs[md];
+  if(!V||!Object.keys(V).length){$('vsWrap').style.display='none';$('vsNote').textContent='상성 데이터는 마스터+ 자동 수집이 시작되면 채워집니다.';return}
+  $('vsWrap').style.display='';$('vsNote').textContent=`${MODEKO[md]}에서 ${ko(n)}이(가) 상대 팀 브롤러를 만났을 때 승률 (20판 이상, 보정값 기준 정렬)`;
+  const L=ALL.filter(e=>e!==n).map(e=>({e,v:vs(md,n,e)})).filter(x=>x.v).sort((a,b)=>b.v.wr-a.v.wr);
+  const row=({e,v})=>`<div class="rec">${av(e)}<span><b>${esc(ko(e))}</b><br><span class="why">${v.g.toLocaleString()}판</span></span><span class="num">${pct(v.raw)}</span></div>`;
+  $('vsGood').innerHTML=L.slice(0,5).map(row).join('')||'<p class="mut">기록 부족</p>';
+  $('vsBad').innerHTML=L.slice(-5).reverse().map(row).join('')||'<p class="mut">기록 부족</p>';
+}
+function all(){renderModes();renderBoard();renderRecs();renderTable();renderBrawler();save()}
+function add(n){const c=cur();if(!c||taken().has(n))return;hist.push(JSON.stringify(S));if(c==='ban')S.bans.push(n);else S[c].push(n);$('q').value='';$('dd').style.display='none';renderBoard();renderRecs()}
+function showDD(){
+  const q=$('q').value.trim().toLowerCase(),tk=taken();
+  const L=ALL.filter(n=>!tk.has(n)&&(!q||n.toLowerCase().includes(q)||ko(n).includes(q))).map(n=>({n,s:stats(map,n)})).sort((a,b)=>b.s.adj-a.s.adj).slice(0,40);
+  $('dd').innerHTML=L.map(({n,s})=>`<button data-add="${esc(n)}" role="option">${av(n)}<span>${esc(ko(n))} <span class="mut">${esc(n)}</span></span><span style="margin-left:auto" class="mut">${s.onMap?pct(s.wr):'추정'}</span></button>`).join('');
+  $('dd').style.display=L.length?'block':'none';
+}
+function init(data){
+  D=data;MAPS=D.maps;
+  for(const M of Object.values(MAPS)){M.idx={};M.b.forEach(r=>M.idx[r[0]]=r);M.floor=Math.min(...M.b.map(r=>r[1]/r[2]))}
+  D.global.forEach(([n,w,g])=>{G[n]={w,g};TOT+=g});TOT/=6;
+  ALL=D.global.map(r=>r[0]);
+  const m=D.meta;
+  $('srcNote').textContent=m.source==='api'?`마스터 1~프로 경쟁전 ${m.battles.toLocaleString()}판 · ${m.from} ~ ${m.to} · ${m.updated.replace('T',' ').replace('Z',' UTC')} 갱신`:'⚠ 지금은 임시 데이터(전체 랭크, 맵별 상위 10명)입니다. 마스터+ 자동 수집이 돌면 바뀝니다.';
+  $('srcLine').innerHTML=m.source==='api'?`출처: 브롤스타즈 공식 API 전투 기록, ${esc(m.from)} ~ ${esc(m.to)}, 마스터 1 이상 경쟁전 ${m.battles.toLocaleString()}판.`:'출처(임시): <a href="https://seemeta.com/en/brawl-stars/maps">seemeta.com</a> 전체 랭크 집계, 2026-11-08 ~ 2026-12-08. 맵별 상위 10명만 있어 나머지는 추정입니다.';
+  let saved=null;try{saved=JSON.parse(localStorage.getItem('bsdraft')||'null')}catch(e){}
+  map=saved&&MAPS[saved.map]?saved.map:Object.keys(MAPS).sort()[0];fpUs=saved?saved.fpUs!==false:true;mode=MAPS[map].mode;
+  $('bsel').innerHTML=[...ALL].sort((a,b)=>ko(a).localeCompare(ko(b),'ko')).map(n=>`<option value="${esc(n)}">${esc(ko(n))} (${esc(n)})</option>`).join('');
+  $('bsel').value=ALL.includes('Mr. P')?'Mr. P':ALL[0];
+  all();
+}
+document.addEventListener('click',e=>{
+  const m=e.target.closest('[data-m]');if(m){mode=m.dataset.m;map=Object.keys(MAPS).filter(k=>MAPS[k].mode===mode).sort()[0];S={bans:[],us:[],them:[]};hist=[];all();return}
+  const k=e.target.closest('[data-k]');if(k){map=k.dataset.k;all();return}
+  const a=e.target.closest('[data-add]');if(a){add(a.dataset.add);return}
+  if(!e.target.closest('.pick'))$('dd').style.display='none';
+});
+$('fpUs').onclick=()=>{fpUs=true;S.us=[];S.them=[];all()};
+$('fpThem').onclick=()=>{fpUs=false;S.us=[];S.them=[];all()};
+$('undo').onclick=()=>{if(hist.length){S=JSON.parse(hist.pop());renderBoard();renderRecs()}};
+$('reset').onclick=()=>{S={bans:[],us:[],them:[]};hist=[];renderBoard();renderRecs()};
+$('q').addEventListener('input',showDD);$('q').addEventListener('focus',showDD);
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=$('dd').querySelector('[data-add]');if(b)add(b.dataset.add)}if(e.key==='Escape')$('dd').style.display='none'});
+$('bsel').onchange=renderBrawler;
+fetch('data.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(init).catch(err=>{$('srcNote').textContent='데이터를 불러오지 못했습니다: '+err.message});
+}
+</script>
+</body></html>
