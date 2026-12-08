@@ -28,6 +28,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: pip install numpy scipy
       - name: 마스터 1~프로 경쟁전 경기 수집
         run: python scripts/collect.py
         env:

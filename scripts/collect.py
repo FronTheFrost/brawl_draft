@@ -169,6 +169,85 @@ def collect():
     return list(battles.values())
 
 
+def fit_models(rows):
+    """모드별로 '상대·팀원 효과를 뺀 실력'과 상성·시너지를 한꺼번에 추정한다.
+
+    한 판의 결과(로짓) = 이긴 팀 브롤러 실력 합 - 진 팀 실력 합
+                       + 맞붙은 9쌍의 상성 + 같은 팀 3쌍씩의 시너지.
+    브롤러 실력 = 모드 실력 + 맵 보정. 판 수가 적을수록 0(평균) 쪽으로 강하게 당긴다(L2).
+    픽 순서는 API에 없지만, 이렇게 하면 '유리한 상대를 골라서(카운터픽으로) 이긴 것'은
+    상성 항으로 빠지고 실력에는 남지 않는다.
+    """
+    try:
+        import numpy as np
+        from scipy.sparse import csr_matrix
+        from scipy.optimize import minimize
+    except ImportError:
+        print("numpy/scipy 없음: 모델 생략")
+        return {}
+    LAM_BASE, LAM_MAP, LAM_VS, LAM_SY = 30.0, 40.0, 40.0, 40.0
+    out = {}
+    for mode_key, mode_name in MODES.items():
+        R = [r for r in rows if r[2] == mode_key]
+        if len(R) < 500:
+            continue
+        names = sorted({n for r in R for n in r[4] + r[5]}); bi = {n: i for i, n in enumerate(names)}; B = len(names)
+        maps = sorted({r[3] for r in R}); mi = {m: i for i, m in enumerate(maps)}
+        vs, sy, vsg, syg = {}, {}, {}, {}
+        for r in R:
+            for a in r[4]:
+                for b in r[5]:
+                    k = tuple(sorted((a, b))); vs.setdefault(k, len(vs)); vsg[k] = vsg.get(k, 0) + 1
+            for t in (r[4], r[5]):
+                for i in range(3):
+                    for j in range(i + 1, 3):
+                        k = tuple(sorted((t[i], t[j]))); sy.setdefault(k, len(sy)); syg[k] = syg.get(k, 0) + 1
+        nb, nm = B, len(maps) * B
+        o_vs, o_sy = nb + nm, nb + nm + len(vs)
+        ncol = o_sy + len(sy)
+        ri, ci, dv = [], [], []
+        for i, r in enumerate(R):
+            m = mi[r[3]]
+            for team, sg in ((r[4], 1), (r[5], -1)):
+                for n in team:
+                    ri += [i, i]; ci += [bi[n], nb + m * B + bi[n]]; dv += [sg, sg]
+                for a in range(3):
+                    for b in range(a + 1, 3):
+                        k = tuple(sorted((team[a], team[b]))); ri.append(i); ci.append(o_sy + sy[k]); dv.append(sg)
+            for a in r[4]:
+                for b in r[5]:
+                    k = tuple(sorted((a, b))); ri.append(i); ci.append(o_vs + vs[k]); dv.append(1 if a == k[0] else -1)
+        X = csr_matrix((dv, (ri, ci)), shape=(len(R), ncol))
+        lam = np.concatenate([np.full(nb, LAM_BASE), np.full(nm, LAM_MAP), np.full(len(vs), LAM_VS), np.full(len(sy), LAM_SY)])
+
+        def f(w):
+            z = X @ w
+            return np.logaddexp(0, -z).sum() + .5 * (lam * w * w).sum(), -(X.T @ (1 / (1 + np.exp(z)))) + lam * w
+        w = minimize(f, np.zeros(ncol), jac=True, method="L-BFGS-B", options={"maxiter": 800}).x
+        rd = lambda x: round(float(x), 4)
+        M = {"s": {n: rd(w[bi[n]]) for n in names},
+             "t": {m: {n: rd(w[nb + mi[m] * B + bi[n]]) for n in names if abs(w[nb + mi[m] * B + bi[n]]) >= 5e-4} for m in maps},
+             "v": {"|".join(k): rd(w[o_vs + j]) for k, j in vs.items() if vsg[k] >= VS_MIN_GAMES},
+             "y": {"|".join(k): rd(w[o_sy + j]) for k, j in sy.items() if syg[k] >= VS_MIN_GAMES},
+             "c": {}}
+        # 맵별 '상대 효과': 그 맵에서 실제로 만난 상대들과의 상성 합 평균(+면 유리한 상대를 많이 만남)
+        for m in maps:
+            acc = {}
+            for r in R:
+                if r[3] != m:
+                    continue
+                for t, o in ((r[4], r[5]), (r[5], r[4])):
+                    for n in t:
+                        tot = 0.0
+                        for e in o:
+                            k = tuple(sorted((n, e))); tot += w[o_vs + vs[k]] * (1 if n == k[0] else -1)
+                        a = acc.setdefault(n, [0.0, 0]); a[0] += tot; a[1] += 1
+            M["c"][m] = {n: rd(a[0] / a[1]) for n, a in acc.items() if a[1] >= 20}
+        out[mode_name] = M
+        print(f"모델 {mode_name}: {len(R)}판, 브롤러 {B}, 상성 {len(M['v'])}, 시너지 {len(M['y'])}", flush=True)
+    return out
+
+
 def aggregate(rows):
     maps, glob, vs, vsm, sy, sym = {}, {}, {}, {}, {}, {}
     times = []
@@ -215,6 +294,7 @@ def aggregate(rows):
         "vsMap": vsm,
         "syn": sy,
         "synMap": sym,
+        "model": fit_models(rows),
     }
 
 

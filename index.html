@@ -169,8 +169,8 @@ tr.jk td{opacity:.55}
 </style>
 <section class="band" style="padding-top:0"><div class="wrap">
 <h2 id="tblHead">맵 브롤러 통계</h2>
-<p class="mut" style="margin-top:0">사용률 = 그 맵 경기 중 해당 브롤러가 등장한 비율. 막대 가운데 선이 50%. 사용률 4% 미만은 기본으로 숨기고, 확실히 센 경우만 "숨은 강캐"로 보여 줍니다. <button class="btn" id="lowTog" style="min-height:36px;padding:4px 10px"></button></p>
-<div class="scroll"><table><thead><tr><th>브롤러</th><th>티어</th><th>맵 승률</th><th class="n">보정 승률</th><th class="n">사용률</th><th class="n">경기 수</th><th class="n">전체 승률</th></tr></thead><tbody id="tbl"></tbody></table></div>
+<p class="mut" style="margin-top:0">맵 승률 = 실제 기록. 실력 = 같은 상대를 만났다고 쳤을 때의 승률(상성 덕을 뺀 값). 상대 효과 = 그 맵에서 실제로 만난 상대들과의 상성이 평균적으로 얼마나 유리했는지. +가 크면 주로 카운터픽으로 쓰여 원래보다 승률이 부풀었고, −가 크면 먼저 뽑혀 카운터를 많이 당했다는 뜻. 사용률 = 그 맵 경기 중 등장 비율. 사용률 4% 미만은 기본으로 숨기고, 확실히 센 경우만 "숨은 강캐"로 보여 줍니다. <button class="btn" id="lowTog" style="min-height:36px;padding:4px 10px"></button></p>
+<div class="scroll"><table><thead><tr><th>브롤러</th><th>티어</th><th>맵 승률</th><th class="n">실력</th><th class="n">상대 효과</th><th class="n">사용률</th><th class="n">경기 수</th><th class="n">전체 승률</th></tr></thead><tbody id="tbl"></tbody></table></div>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -189,7 +189,7 @@ tr.jk td{opacity:.55}
 <ul class="mut" style="max-width:80ch;padding-left:18px">
 <li id="srcLine"></li>
 <li>수집 방식: 브롤스타즈 공식 API의 전투 기록에서 경쟁전 경기만 골라, 6명 모두 마스터 1 이상(랭크 번호 19~22)인 경기만 집계합니다. 4시간마다 자동 갱신되고, 최근 14일 경기만 씁니다.</li>
-<li>보정 승률: 그 맵의 마스터+ 승률이 기본입니다. 판 수가 적으면 같은 모드의 마스터+ 승률, 그것도 적으면 그 브롤러의 마스터+ 전체 승률 쪽으로 당깁니다(각 단계 가상 150판). 전체 승률은 다시 50% 쪽으로 가상 1000판만큼 당겨서, 적게 쓰이는 브롤러가 숙련자 몇 명 덕에 높게 뜨지 않게 했습니다. 전체 랭크 통계는 더 이상 쓰지 않습니다.</li>
+<li>실력·상성·시너지: 수집기가 모드별로 모든 경기를 "이긴 팀 실력 합 − 진 팀 실력 합 + 맞붙은 9쌍의 상성 + 같은 팀 조합 시너지"로 한꺼번에 풉니다(정규화 로지스틱 회귀, 판 수가 적을수록 평균 쪽으로 당김). 공식 API에는 픽 순서가 없지만, 이렇게 하면 카운터픽으로 유리한 상대를 골라 이긴 몫은 상성으로 빠지고 실력에는 남지 않습니다. 브롤러 실력 = 모드 실력 + 맵 보정입니다.</li>
 <li>소수 픽: 그 맵 사용률 4% 미만 브롤러는 숙련자 원챔이나 상황픽으로 이긴 경기가 많아 승률이 부풀기 쉬워서, 추천·가이드·상대 예상 픽에서 모두 뺍니다. 예외로 그 맵에서 80판 이상, 승률 60% 이상이고 95% 신뢰 하한도 52% 이상이면 '숨은 강캐'로 따로 보여 줍니다.</li><li>근거 적음: 그 맵 기록이 150판 미만이거나 이미 나온 상대와 맞붙은 기록이 60판 미만이면 표시하고, 근거가 적은 픽만 판 수에 따라 순위를 조금 내립니다.</li><li>선점: 다른 후보를 골랐을 때 상대가 받아치려고 자주 가져가는 브롤러는, 우리가 먼저 가져가는 것만으로 이득이라 순위가 오릅니다. 추천에 '선점'으로 이유를 표시합니다.</li>
 <li>밴 추천: 우리가 선픽이면 상대가 6픽으로 우리 픽을 보고 카운터를 칠 수 있으므로, 이 맵에서 우리가 쓸 만한 상위 픽들을 상성으로 잡는 브롤러(카운터 위협)에 큰 비중을 둡니다. 상대가 선픽이면 우리가 마지막에 받아칠 수 있으므로, 최선의 카운터를 붙여도 버티는 브롤러에 큰 비중을 둡니다. 두 점수와 사용률을 표준화해 합칩니다.</li>
 <li>상성·시너지: 두 브롤러가 반대 팀(상성) 또는 같은 팀(시너지)으로 만난 판에서, 각자의 맵 승률로 예상되는 결과보다 얼마나 더 이겼는지를 잽니다. 기록이 적으면 "차이 없음" 쪽으로 강하게 당기고(모드 가상 150판, 맵 가상 60판), 모드 기록에서 맵 기록 쪽으로 옮겨 갑니다.</li><li>픽 추천: 1-2-2-1 순서를 따라 남은 픽을 끝까지 내다봅니다. 양쪽 모두 상대의 다음 대응까지 고려해 최선을 고른다고 가정하고(차례마다 유력 후보 3명씩 탐색), 이 픽을 했을 때 최종 예상 승률이 높은 순서로 보여 줍니다. 그래서 1픽은 받아치기 어려운 픽, 마지막 픽은 순수 카운터픽이 위로 옵니다.</li>
@@ -218,11 +218,19 @@ let D,MAPS,G={},ALL=[],TOT=0;
 // 보정: 맵 기록 → (부족하면) 같은 모드 기록 → (부족하면) 마스터+ 전체 기록 → 50% 순으로 기댄다.
 // 전체 기록 단계는 1000판을 섞어서, 적게 쓰이는 브롤러(숙련자·조커픽 쏠림)가 높게 뜨지 않게 한다.
 const K1=1000,K2=150,K3=150,JOKER=.04;let MODEST={},_gc={};
+// 모델: 한 판 결과를 '브롤러 실력 + 상성 + 시너지'로 한꺼번에 풀어서 얻은 값(수집기에서 계산).
+// 카운터픽으로 유리한 상대를 골라 이긴 몫은 상성으로 빠지고 '실력'에는 남지 않는다.
+const MDL=mp=>D.model&&D.model[MAPS[mp].mode];
+const _mc=new Map();
+const mstr=(mp,n)=>{const m=MDL(mp);return(m.s[n]||0)+((m.t[mp]||{})[n]||0)};
+function mcenter(mp){if(!_mc.has(mp)){const M=MAPS[mp];let a=0,b=0;M.b.forEach(r=>{a+=r[2]*mstr(mp,r[0]);b+=r[2]});_mc.set(mp,b?a/b:0)}return _mc.get(mp)}
 function stats(map,n){
   const M=MAPS[map],r=M.idx[n],w=r?r[1]:0,g=r?r[2]:0;
-  const gl=G[n]||{w:0,g:0},ga=(gl.w+.5*K1)/(gl.g+K1);
-  const mo=MODEST[M.mode+'|'+n]||[0,0],ma=(mo[0]+ga*K2)/(mo[1]+K2);
-  const adj=(w+ma*K3)/(g+K3),use=g/M.battles;
+  let adj;
+  if(MDL(map))adj=sig(mstr(map,n)-mcenter(map));
+  else{const gl=G[n]||{w:0,g:0},ga=(gl.w+.5*K1)/(gl.g+K1);
+    const mo=MODEST[M.mode+'|'+n]||[0,0],ma=(mo[0]+ga*K2)/(mo[1]+K2);adj=(w+ma*K3)/(g+K3)}
+  const use=g/M.battles;
   const joker=use<JOKER,raw=g?w/g:0,lcb=g?raw-1.96*Math.sqrt(raw*(1-raw)/g):0;
   const exc=joker&&g>=80&&raw>=.60&&lcb>=.52;   // 숨은 강캐: 적게 쓰여도 확실히 센 경우만
   return{onMap:g>0,wr:g?w/g:null,use,games:g,adj,tier:tierOf(adj),joker,exc,hidden:joker&&!exc}
@@ -230,7 +238,7 @@ function stats(map,n){
 // ── 상성 엔진 ──────────────────────────────────────────────
 // 1:1 상성(상대 팀)과 조합 시너지(같은 팀)를 "개인 승률로 예상되는 것보다 얼마나 더 이기나(로짓)"로 잰다.
 // 기록이 적으면 0(상성 없음) 쪽으로, 모드 기록 → 맵 기록 순으로 옮겨 간다.
-const KV=150,KM=60,W_VS=.5,W_SY=.5;
+const KV=150,KM=60;let W_VS=.5,W_SY=.5;
 const _vc=new Map(),_sc=new Map();
 function pairRaw(T,a,b){if(!T)return null;const[x,y]=a<b?[a,b]:[b,a];const s=T[x+'|'+y];return s?{w:a===x?s[0]:s[1]-s[0],g:s[1]}:null}
 function synRaw(T,a,b){if(!T)return null;const s=T[a<b?a+'|'+b:b+'|'+a];return s?{w:s[0],g:s[1]}:null}
@@ -238,13 +246,17 @@ const L_=(mp,n)=>{const k=mp+'|'+n;let v=_sc.get(k);if(v===undefined){v=logit(st
 function blend(exp,mo,mm){const base=mo?(mo.w+exp*KV)/(mo.g+KV):exp;return mm?(mm.w+base*KM)/(mm.g+KM):base}
 function vsInfo(mp,a,b){
   const k='v'+mp+'|'+a+'|'+b;let o=_vc.get(k);if(o)return o;
-  const d=L_(mp,a)-L_(mp,b),mo=pairRaw(D.vs[MAPS[mp].mode],a,b),mm=pairRaw((D.vsMap||{})[mp],a,b);
-  const wr=blend(sig(d),mo,mm);o={wr,res:logit(wr)-d,g:mo?mo.g:0,gm:mm?mm.g:0,has:!!(mo||mm)};_vc.set(k,o);return o;
+  const d=L_(mp,a)-L_(mp,b),mo=pairRaw(D.vs[MAPS[mp].mode],a,b),mm=pairRaw((D.vsMap||{})[mp],a,b),m=MDL(mp);
+  if(m){const[x,y]=a<b?[a,b]:[b,a],v=m.v[x+'|'+y];const res=v===undefined?0:(a===x?v:-v);o={wr:sig(d+res),res,g:mo?mo.g:0,gm:mm?mm.g:0,has:v!==undefined}}
+  else{const wr=blend(sig(d),mo,mm);o={wr,res:logit(wr)-d,g:mo?mo.g:0,gm:mm?mm.g:0,has:!!(mo||mm)}}
+  _vc.set(k,o);return o;
 }
 function synInfo(mp,a,b){
   const k='s'+mp+'|'+(a<b?a+'|'+b:b+'|'+a);let o=_vc.get(k);if(o)return o;
-  const d=L_(mp,a)+L_(mp,b),mo=synRaw((D.syn||{})[MAPS[mp].mode],a,b),mm=synRaw((D.synMap||{})[mp],a,b);
-  const wr=blend(sig(d),mo,mm);o={wr,res:logit(wr)-d,g:mo?mo.g:0,gm:mm?mm.g:0,has:!!(mo||mm)};_vc.set(k,o);return o;
+  const d=L_(mp,a)+L_(mp,b),mo=synRaw((D.syn||{})[MAPS[mp].mode],a,b),mm=synRaw((D.synMap||{})[mp],a,b),m=MDL(mp);
+  if(m){const v=m.y[a<b?a+'|'+b:b+'|'+a];const res=v===undefined?0:v;o={wr:sig(d+res),res,g:mo?mo.g:0,gm:mm?mm.g:0,has:v!==undefined}}
+  else{const wr=blend(sig(d),mo,mm);o={wr,res:logit(wr)-d,g:mo?mo.g:0,gm:mm?mm.g:0,has:!!(mo||mm)}}
+  _vc.set(k,o);return o;
 }
 const vs=(mp,a,b)=>{const v=vsInfo(mp,a,b);return v.has?v:null};
 const vsLbl=v=>v.gm?`맵 ${v.gm}판·모드 ${v.g}판`:`모드 ${v.g}판`;
@@ -360,6 +372,7 @@ function renderRecs(){
   $('pickRec').innerHTML=main.map(row).join('')+(jok.length?`<p class="mut" style="margin:12px 0 4px"><b>숨은 강캐</b> · 사용률 ${pct(JOKER)} 미만이지만 80판 이상에서 승률 60%를 넘고, 운을 감안해도 확실히 센 픽이에요.</p>`+jok.map(row).join(''):'');
   renderGrid();
 }
+const ctx=n=>{const m=MDL(map),c=m&&m.c&&m.c[map]?m.c[map][n]:undefined;if(c===undefined)return'-';const p=(sig(c)-.5)*100;return(p>=0?'+':'')+p.toFixed(1)+'%p'};
 function bar(w){const x=Math.max(0,Math.min(100,(w*100-40)/30*100));return`<div class="wr"><span class="t"><i style="width:${x}%"></i></span><span>${pct(w)}</span></div>`}
 function renderTable(){
   const M=MAPS[map];
@@ -369,7 +382,7 @@ function renderTable(){
   $('tblHead').textContent=`${mn(map)} 브롤러 통계`;
   const all_=M.b.map(b=>({n:b[0],s:stats(map,b[0])})).sort((a,b)=>b.s.adj-a.s.adj),hid=all_.filter(x=>x.s.hidden),rows=[...all_.filter(x=>!x.s.joker),...all_.filter(x=>x.s.exc),...(SHOWLOW?hid:[])];
   $('lowTog').textContent=SHOWLOW?`소수 픽 ${hid.length}명 숨기기`:`소수 픽 ${hid.length}명 더 보기 (사용률 4% 미만)`;
-  $('tbl').innerHTML=rows.map(({n,s})=>`<tr${s.hidden?' class="jk"':''}><td><span style="display:inline-flex;align-items:center;gap:8px">${av(n)}<b>${esc(ko(n))}</b></span>${s.exc?'<span class="tag">숨은 강캐</span>':s.joker?'<span class="tag">소수 픽</span>':''}</td><td class="tier">${s.tier}</td><td>${bar(s.wr)}</td><td class="n">${pct(s.adj)}</td><td class="n">${pct(s.use)}</td><td class="n">${s.games.toLocaleString()}</td><td class="n">${G[n]?pct(G[n].w/G[n].g):'-'}</td></tr>`).join('');
+  $('tbl').innerHTML=rows.map(({n,s})=>`<tr${s.hidden?' class="jk"':''}><td><span style="display:inline-flex;align-items:center;gap:8px">${av(n)}<b>${esc(ko(n))}</b></span>${s.exc?'<span class="tag">숨은 강캐</span>':s.joker?'<span class="tag">소수 픽</span>':''}</td><td class="tier">${s.tier}</td><td>${bar(s.wr)}</td><td class="n">${pct(s.adj)}</td><td class="n">${ctx(n)}</td><td class="n">${pct(s.use)}</td><td class="n">${s.games.toLocaleString()}</td><td class="n">${G[n]?pct(G[n].w/G[n].g):'-'}</td></tr>`).join('');
 }
 function renderBrawler(){
   const n=$('bsel').value,g=G[n];
@@ -484,7 +497,7 @@ function showDD(){
   $('dd').style.display=L.length?'block':'none';
 }
 function init(data){
-  D=data;MAPS=D.maps;
+  D=data;MAPS=D.maps;if(D.model){W_VS=1;W_SY=1}
   for(const M of Object.values(MAPS)){M.idx={};M.b.forEach(r=>{M.idx[r[0]]=r;const k=M.mode+'|'+r[0],t=MODEST[k]||(MODEST[k]=[0,0]);t[0]+=r[1];t[1]+=r[2]})}
   D.global.forEach(([n,w,g])=>{G[n]={w,g};TOT+=g});TOT/=6;
   ALL=D.global.map(r=>r[0]);
