@@ -26,6 +26,7 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focu
 .top{background:var(--y);color:#121212}
 .top h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0;text-wrap:balance}
 .top p{margin:6px 0 0;max-width:68ch}
+.pcb{display:inline-block;vertical-align:middle;font:700 15px/1 "Noto Sans KR",sans-serif;background:#121212;color:var(--y);border-radius:8px;padding:6px 10px;margin-left:6px}
 .modes{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .modes button{border:2px solid #121212;background:#fff;border-radius:10px;padding:8px 14px;min-height:44px;font-weight:700}
 .modes button[aria-pressed=true]{background:#121212;color:var(--y)}
@@ -35,7 +36,7 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focu
 .chips small{opacity:.7;margin-left:4px}
 </style>
 <header class="band top"><div class="wrap">
-<h1>경쟁전 밴픽 도우미</h1>
+<h1>경쟁전 밴픽 도우미 <span class="pcb">PC 버전용</span></h1>
 <p>마스터 1~프로 경쟁전 기록으로, 픽 순서와 상성을 따져 내 밴·내 픽을 추천하고 드래프트가 진행되는 대로 예상 승률을 다시 계산합니다.</p>
 <p id="srcNote" style="margin-top:10px;font-weight:700"></p>
 <div class="modes" id="modes" role="group" aria-label="모드"></div>
