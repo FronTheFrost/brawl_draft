@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>브롤 경쟁전 밴픽 도우미</title>
-<meta name="claude:search" content="브롤스타즈 경쟁전 맵별 밴픽 도우미. 맵을 고르면 최근 30일 랭크 전적 기반으로 밴 추천, 픽 추천, 브롤러별 승률을 보여 주고, 1-2-2-1 드래프트를 따라가며 우리 팀 예상 승률을 계산한다. 노랑과 검정의 게임 UI 느낌의 드래프트 보드.">
+<meta name="claude:search" content="브롤스타즈 경쟁전 밴픽 도우미. 맵, 선픽 팀, 내 픽 순서를 정하면 마스터 1~프로 경기 기록으로 상성과 픽 순서를 따져 내 밴, 내 픽, 상대 픽별 대응을 확률과 함께 보여 준다. 노랑과 검정의 게임 UI 느낌의 드래프트 보드.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
 /* VOICE: 게임 로비처럼 시끄럽지만 숫자는 정확하게
@@ -36,7 +36,7 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focu
 </style>
 <header class="band top"><div class="wrap">
 <h1>경쟁전 밴픽 도우미</h1>
-<p>맵을 고르면 최근 30일 랭크 전적으로 밴·픽을 추천하고, 드래프트를 입력하는 대로 우리 팀 예상 승률을 계산합니다.</p>
+<p>마스터 1~프로 경쟁전 기록으로, 픽 순서와 상성을 따져 내 밴·내 픽을 추천하고 드래프트가 진행되는 대로 예상 승률을 다시 계산합니다.</p>
 <p id="srcNote" style="margin-top:10px;font-weight:700"></p>
 <div class="modes" id="modes" role="group" aria-label="모드"></div>
 <div class="chips" id="chips" role="group" aria-label="맵"></div>
@@ -74,17 +74,44 @@ img.av{object-fit:contain;background:light-dark(#fff1b3,#2c2a1a)}
 .dd button{display:flex;gap:8px;width:100%;border:0;background:none;padding:8px 12px;text-align:left;min-height:40px;align-items:center}
 .dd button:hover,.dd button:focus{background:light-dark(#fff1b3,#2c2a1a)}
 @media(max-width:760px){.board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mid{grid-column:1/-1;order:-1}.bans{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ov{position:fixed;inset:0;z-index:20;background:rgba(18,18,18,.72);display:none;overflow:auto;padding:clamp(12px,4vw,48px) 12px}
+.ov.show{display:block}
+.setup{max-width:720px;margin:0 auto;background:var(--card);border-radius:20px;padding:clamp(18px,3vw,32px);border:4px solid var(--y)}
+.setup h2{font-size:30px}.setup h3{margin:20px 0 8px;font-size:17px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{border:2px solid var(--ln);background:var(--card);border-radius:12px;padding:10px 14px;min-height:44px;font-weight:700}
+.opts button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--card)}
+.opts button small{display:block;font-weight:400;font-size:12px;opacity:.8}
+.guide{margin-top:14px;background:#121212;color:#fff;border-radius:16px;padding:16px 18px}
+.guide h3{margin:0 0 4px;font-family:"Lilita One","Noto Sans KR";font-weight:400;font-size:22px;color:var(--y)}
+.guide .gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:10px}
+.guide .gb{background:#1f1f24;border-radius:12px;padding:12px}
+.guide .gb b{color:var(--y)}
+.guide .gi{display:flex;align-items:center;gap:8px;margin-top:8px}
+.guide .gi .p{margin-left:auto;font-weight:900;white-space:nowrap}
+.guide .mutd{color:#bdbdbd;font-size:13px}
+.guide .now{display:inline-block;background:var(--y);color:#121212;border-radius:8px;padding:2px 8px;font-weight:900;margin-left:6px;font-size:14px}
+.slot.me{outline:3px solid var(--y);outline-offset:2px}
 </style>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="setupTitle"><div class="setup">
+<h2 id="setupTitle">드래프트 시작 설정</h2>
+<p class="mut" style="margin:0">경쟁전 밴픽 화면에서 보이는 그대로 골라 주세요. 언제든 '설정 바꾸기'로 다시 열 수 있어요.</p>
+<h3>1. 모드와 맵</h3><div class="opts" id="suModes"></div><div class="opts" id="suMaps" style="margin-top:8px"></div>
+<h3>2. 선픽 팀</h3><div class="opts" id="suFp"></div>
+<h3>3. 내 픽 순서 (우리 팀 안에서)</h3><div class="opts" id="suMe"></div>
+<p class="mut" id="suNote"></p>
+<button class="btn pri" id="suGo" style="width:100%;margin-top:8px;font-size:18px">드래프트 시작</button>
+</div></div>
 <section class="band"><div class="wrap">
 <h2 id="mapTitle">드래프트</h2>
 <div class="mut" id="mapMeta"></div>
 <div class="ctrl">
- <span class="mut">선픽:</span>
- <button class="btn" id="fpUs" aria-pressed="true">우리 팀</button>
- <button class="btn" id="fpThem" aria-pressed="false">상대 팀</button>
+ <span class="step" id="setupSum"></span>
+ <button class="btn pri" id="openSetup">설정 바꾸기</button>
  <button class="btn" id="undo">되돌리기</button>
  <button class="btn" id="reset">초기화</button>
 </div>
+<div class="guide" id="guide" aria-live="polite"></div>
 <div class="bans" id="bans" aria-label="밴 슬롯"></div>
 <div class="board" style="margin-top:14px">
  <div class="team us"><h3>우리 팀</h3><div id="usSlots"></div></div>
@@ -232,7 +259,7 @@ function rollout(U,E,tk,st){return search([...U],[...E],new Set(tk),st)}
 const step=()=>S.us.length+S.them.length;
 
 let mode,map,fpUs=true,hist=[],S={bans:[],us:[],them:[]};
-const save=()=>{try{localStorage.setItem('bsdraft',JSON.stringify({map,fpUs}))}catch(e){}};
+const save=()=>{try{localStorage.setItem('bsdraft',JSON.stringify({map,fpUs,me,setupDone}))}catch(e){}};
 const ORDER=()=>fpUs?['us','them','them','us','us','them']:['them','us','us','them','them','us'];
 function cur(){if(S.bans.length<6)return'ban';const i=S.us.length+S.them.length;return i<6?ORDER()[i]:null}
 const taken=()=>new Set([...S.bans,...S.us,...S.them]);
@@ -252,15 +279,14 @@ function renderBoard(){
   $('bans').innerHTML=Array.from({length:6},(_,i)=>{const n=S.bans[i];return`<div class="ban${n?' full':''}${!n&&c==='ban'&&i===S.bans.length?' on':''}">${n?esc(ko(n)):'밴 '+(i+1)}</div>`}).join('');
   const next=S.us.length+S.them.length;let ui=0,ti=0;const uo=[],to=[];
   ORDER().forEach((t,i)=>{const on=i===next&&c!=='ban';if(t==='us'){if(on)uo[ui]=1;ui++}else{if(on)to[ti]=1;ti++}});
-  $('usSlots').innerHTML=[0,1,2].map(i=>slot(S.us[i],uo[i],i+1)).join('');
+  $('usSlots').innerHTML=[0,1,2].map(i=>slot(S.us[i],uo[i],i+1).replace('class="slot','class="slot'+(i===me-1?' me':'')).replace(/<span class="sub">(지금 선택 중|대기)<\/span>/,(m0,t)=>i===me-1?`<span class="sub"><b>나</b> · ${t}</span>`:m0)).join('');
   $('themSlots').innerHTML=[0,1,2].map(i=>slot(S.them[i],to[i],i+1)).join('');
   $('stepTxt').textContent=c==='ban'?`밴 ${S.bans.length+1}/6 입력`:c==='us'?'우리 팀 픽 차례':c==='them'?'상대 팀 픽 차례 (상대가 고른 브롤러 입력)':'드래프트 완료';
   $('q').disabled=!c;
   const now=prob(S.us,S.them),proj=next<6?rollout(S.us,S.them,taken(),next).p:now;
   $('pct').textContent=pct(proj);$('bar').style.width=(proj*100)+'%';
   $('pctNote').textContent=next<6?`남은 픽을 양쪽이 최선으로 고른다고 가정한 예상 · 지금 픽만 보면 ${pct(now)}`:'상성·조합 시너지 반영 최종 예상';
-  $('fpUs').setAttribute('aria-pressed',fpUs);$('fpThem').setAttribute('aria-pressed',!fpUs);
-  $('fpUs').classList.toggle('pri',fpUs);$('fpThem').classList.toggle('pri',!fpUs);
+  $('setupSum').textContent=`${mn(map)} · ${fpUs?'우리 선픽':'상대 선픽'} · 나는 우리 팀 ${me}번째(전체 ${mySlot()+1}픽)`;
 }
 const dpp=x=>(x>=0?'+':'')+(x*100).toFixed(1)+'%p';
 // 후보 한 명에 대한 근거: 상대 픽과의 상성, 우리 픽과의 조합
@@ -271,6 +297,7 @@ function why(n,foes,mates){
   return out;
 }
 function renderRecs(){
+  renderGuide();
   const c=cur(),tk=taken(),st=step(),U=S.us,E=S.them;
   const btn=(n,l)=>`<button data-add="${esc(n)}">${l}</button>`;
   // 밴: 우리가 가장 잘 받아치는 픽을 골라도 상대에게 남는 우위가 큰 브롤러(= 카운터가 마땅치 않은 픽)
@@ -333,6 +360,67 @@ function renderBrawler(){
   $('vsGood').innerHTML=L.slice(0,5).map(row).join('')||'<p class="mut">기록 부족</p>';
   $('vsBad').innerHTML=L.slice(-5).reverse().map(row).join('')||'<p class="mut">기록 부족</p>';
 }
+// ── 시작 설정 & 내 차례 가이드 ─────────────────────────────
+let me=1,setupDone=false,gTok=0;
+const mySlot=()=>ORDER().map((t,i)=>t==='us'?i:-1).filter(i=>i>=0)[me-1];
+function renderSetup(){
+  const modes=Object.keys(MODEKO).filter(m=>Object.values(MAPS).some(x=>x.mode===m));
+  $('suModes').innerHTML=modes.map(m=>`<button data-sm="${esc(m)}" aria-pressed="${m===mode}">${MODEKO[m]}</button>`).join('');
+  $('suMaps').innerHTML=Object.keys(MAPS).filter(k=>MAPS[k].mode===mode).sort((a,b)=>mn(a).localeCompare(mn(b),'ko')).map(k=>`<button data-sk="${esc(k)}" aria-pressed="${k===map}">${esc(mn(k))}</button>`).join('');
+  $('suFp').innerHTML=[[true,'우리 팀 선픽','우리가 1픽'],[false,'상대 팀 선픽','상대가 1픽']].map(([v,l,d])=>`<button data-fp="${v}" aria-pressed="${fpUs===v}">${l}<small>${d}</small></button>`).join('');
+  const slots=ORDER().map((t,i)=>t==='us'?i+1:0).filter(Boolean);
+  $('suMe').innerHTML=[1,2,3].map(i=>`<button data-me="${i}" aria-pressed="${me===i}">${i}번째<small>전체 ${slots[i-1]}픽</small></button>`).join('');
+  const st=slots[me-1];
+  $('suNote').textContent=st===1?'1픽: 상대가 받아치기 어려운 픽을 추천해요.':st===6?'마지막 픽: 상대 3명을 다 보고 카운터를 고르면 돼요.':`전체 ${st}픽: 그 전에 나온 상대 픽을 받아치면서, 이후 상대 대응까지 계산해서 추천해요.`;
+}
+function banList(tk){
+  const pool=basePool(map);
+  return pool.filter(n=>!tk.has(n)).map(n=>{let best=null,bp=-1;for(const c2 of pool){if(c2===n||tk.has(c2))continue;const p=prob([c2],[n]);if(p>bp){bp=p;best=c2}}
+    return{n,hold:1-bp,best,score:(1-bp)+.04*Math.min(stats(map,n).use,.5)}}).sort((a,b)=>b.score-a.score);
+}
+function advance(U,E,tk,from,to){
+  U=[...U];E=[...E];tk=new Set(tk);if(from>=to)return{U,E,tk,seq:[]};
+  const seq=rollout(U,E,tk,from).seq.slice(0,to-from);
+  for(const[side,n]of seq){(side==='us'?U:E).push(n);tk.add(n)}
+  return{U,E,tk,seq};
+}
+function bestAt(U,E,tk,slot,k){
+  const imm=ALL.filter(n=>!tk.has(n)&&stats(map,n).games>=20&&!stats(map,n).joker).map(n=>[n,prob([...U,n],E)]).sort((a,b)=>b[1]-a[1]).slice(0,14);
+  return imm.map(([n])=>{const t=new Set(tk);t.add(n);return{n,p:rollout([...U,n],E,t,slot+1).p}}).sort((a,b)=>b.p-a.p).slice(0,k);
+}
+const gi=(n,right,sub)=>`<div class="gi">${av(n)}<span><b style="color:#fff">${esc(ko(n))}</b>${sub?`<br><span class="mutd">${esc(sub)}</span>`:''}</span><span class="p">${right}</span></div>`;
+function buildGuide(){
+  const c=cur(),st=step(),ms=mySlot(),tk=taken(),ord=ORDER();
+  let head=`우리 팀 ${me}번째 · 전체 ${ms+1}픽`;
+  head+=c==='ban'?' · 지금은 밴 단계':st===ms?'<span class="now">지금 내 차례!</span>':st>ms?' · 내 픽 완료':` · 내 차례까지 ${ms-st}픽 남음`;
+  const box=[];
+  if(c==='ban'){
+    const B=banList(tk).slice(0,3);
+    box.push(`<div class="gb"><b>내 밴</b><div class="mutd">팀원과 겹치지 않게 위에서부터 하나씩</div>${B.map((x,i)=>gi(x.n,i===0?'추천':'대안',`최선 카운터 ${ko(x.best)} 상대로도 ${pct(x.hold)}`)).join('')}</div>`);
+  }
+  if(st<=ms&&c){
+    const a=advance(S.us,S.them,tk,st,ms),picks=bestAt(a.U,a.E,a.tk,ms,4);
+    const path=a.seq.length?`예상 진행: ${a.seq.map(([sd,n])=>(sd==='us'?'우리 ':'상대 ')+ko(n)).join(' → ')} → 나`:'';
+    box.push(`<div class="gb"><b>${st===ms?'지금 고를 픽':'내 차례 추천 픽'}</b><div class="mutd">${esc(st===ms?'숫자는 이 픽을 했을 때 최종 예상 승률':(c==='ban'?'밴 결과에 따라 바뀌어요. ':'')+path)}</div>${picks.map((x,i)=>gi(x.n,pct(x.p),i===0?'1순위':'')).join('')}</div>`);
+    const ei=ord.findIndex((t,i)=>i>=st&&i<ms&&t==='them');
+    if(ei>=0){
+      const b=advance(S.us,S.them,tk,st,ei);
+      const opts=ALL.filter(n=>!b.tk.has(n)&&stats(map,n).games>=20&&!stats(map,n).joker).map(n=>[n,prob(b.U,[...b.E,n])]).sort((x,y)=>x[1]-y[1]).slice(0,10)
+        .map(([n])=>{const t=new Set(b.tk);t.add(n);return{n,p:rollout(b.U,[...b.E,n],t,ei+1).p}}).sort((x,y)=>x.p-y.p).slice(0,3);
+      const rows=opts.map(o=>{const t=new Set(b.tk);t.add(o.n);const a2=advance(b.U,[...b.E,o.n],t,ei+1,ms);const r=bestAt(a2.U,a2.E,a2.tk,ms,1)[0];return r?gi(r.n,pct(r.p),`상대가 ${ko(o.n)} 고르면`):''}).join('');
+      box.push(`<div class="gb"><b>상대가 이렇게 나오면</b><div class="mutd">상대 전체 ${ei+1}픽에서 나올 수 있는 위험한 픽별 내 대응</div>${rows}</div>`);
+    }
+  }else if(st>ms){
+    const mine=S.us[me-1],p=st<6?rollout(S.us,S.them,tk,st).p:prob(S.us,S.them);
+    box.push(`<div class="gb"><b>내 픽</b>${mine?gi(mine,pct(p),'현재 예상 승률'):''}</div>`);
+  }
+  return`<h3>내 차례 가이드</h3><div class="mutd">${head}</div><div class="gl">${box.join('')}</div>`;
+}
+function renderGuide(){
+  const tok=++gTok;$('guide').innerHTML=`<h3>내 차례 가이드</h3><div class="mutd">계산 중…</div>`;
+  setTimeout(()=>{if(tok===gTok)$('guide').innerHTML=buildGuide()},20);
+}
+function openSetup(){renderSetup();$('ov').classList.add('show')}
 function all(){renderModes();renderBoard();renderRecs();renderTable();renderBrawler();save()}
 function add(n){const c=cur();if(!c||taken().has(n))return;hist.push(JSON.stringify(S));if(c==='ban')S.bans.push(n);else S[c].push(n);$('q').value='';$('dd').style.display='none';renderBoard();renderRecs()}
 function showDD(){
@@ -350,19 +438,23 @@ function init(data){
   $('srcNote').textContent=m.source==='api'?`마스터 1~프로 경쟁전 ${m.battles.toLocaleString()}판 · ${m.from} ~ ${m.to} · ${m.updated.replace('T',' ').replace('Z',' UTC')} 갱신`:'⚠ 지금은 임시 데이터(전체 랭크, 맵별 상위 10명)입니다. 마스터+ 자동 수집이 돌면 바뀝니다.';
   $('srcLine').innerHTML=m.source==='api'?`출처: 브롤스타즈 공식 API 전투 기록, ${esc(m.from)} ~ ${esc(m.to)}, 마스터 1 이상 경쟁전 ${m.battles.toLocaleString()}판.`:'출처(임시): <a href="https://seemeta.com/en/brawl-stars/maps">seemeta.com</a> 전체 랭크 집계, 2026-11-08 ~ 2026-12-08. 맵별 상위 10명만 있어 나머지는 추정입니다.';
   let saved=null;try{saved=JSON.parse(localStorage.getItem('bsdraft')||'null')}catch(e){}
-  map=saved&&MAPS[saved.map]?saved.map:Object.keys(MAPS).sort()[0];fpUs=saved?saved.fpUs!==false:true;mode=MAPS[map].mode;
+  map=saved&&MAPS[saved.map]?saved.map:Object.keys(MAPS).sort()[0];fpUs=saved?saved.fpUs!==false:true;mode=MAPS[map].mode;me=saved&&[1,2,3].includes(saved.me)?saved.me:1;setupDone=!!(saved&&saved.setupDone);
   $('bsel').innerHTML=[...ALL].sort((a,b)=>ko(a).localeCompare(ko(b),'ko')).map(n=>`<option value="${esc(n)}">${esc(ko(n))}</option>`).join('');
   $('bsel').value=ALL.includes('Mr. P')?'Mr. P':ALL[0];
-  all();
+  all();if(!setupDone)openSetup();
 }
 document.addEventListener('click',e=>{
+  const sm=e.target.closest('[data-sm]');if(sm){mode=sm.dataset.sm;map=Object.keys(MAPS).filter(k=>MAPS[k].mode===mode).sort((a,b)=>mn(a).localeCompare(mn(b),'ko'))[0];renderSetup();return}
+  const sk=e.target.closest('[data-sk]');if(sk){map=sk.dataset.sk;renderSetup();return}
+  const fp=e.target.closest('[data-fp]');if(fp){fpUs=fp.dataset.fp==='true';renderSetup();return}
+  const mb=e.target.closest('[data-me]');if(mb){me=+mb.dataset.me;renderSetup();return}
   const m=e.target.closest('[data-m]');if(m){mode=m.dataset.m;map=Object.keys(MAPS).filter(k=>MAPS[k].mode===mode).sort((a,b)=>mn(a).localeCompare(mn(b),'ko'))[0];S={bans:[],us:[],them:[]};hist=[];all();return}
   const k=e.target.closest('[data-k]');if(k){map=k.dataset.k;all();return}
   const a=e.target.closest('[data-add]');if(a){add(a.dataset.add);return}
   if(!e.target.closest('.pick'))$('dd').style.display='none';
 });
-$('fpUs').onclick=()=>{fpUs=true;S.us=[];S.them=[];all()};
-$('fpThem').onclick=()=>{fpUs=false;S.us=[];S.them=[];all()};
+$('openSetup').onclick=openSetup;
+$('suGo').onclick=()=>{setupDone=true;$('ov').classList.remove('show');S={bans:[],us:[],them:[]};hist=[];all()};
 $('undo').onclick=()=>{if(hist.length){S=JSON.parse(hist.pop());renderBoard();renderRecs()}};
 $('reset').onclick=()=>{S={bans:[],us:[],them:[]};hist=[];renderBoard();renderRecs()};
 $('q').addEventListener('input',showDD);$('q').addEventListener('focus',showDD);
