@@ -48,9 +48,11 @@ def maps():
             index = json.load(f)
     except Exception:
         pass
+    norm = lambda x: "".join(ch for ch in (x or "").lower().replace("’", "'") if ch.isalnum())
+    wantn = {norm(w): w for w in want}
     for m in items:
-        name = m.get("name")
-        if name not in want or (name in index and os.path.exists(os.path.join(ROOT, index[name]))):
+        name = wantn.get(norm(m.get("name")))
+        if not name or (name in index and os.path.exists(os.path.join(ROOT, index[name]))):
             continue
         mid = m["id"]
         for u in [m.get("imageUrl"), f"https://cdn.brawlify.com/maps/regular/{mid}.png"]:
@@ -67,7 +69,11 @@ def maps():
                 pass
     with open(MAP_INDEX_F, "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False, indent=0)
-    print(f"맵 이미지 {len(index)}개, 없는 맵: {sorted(want - set(index))}")
+    miss = sorted(want - set(index))
+    print(f"맵 이미지 {len(index)}개, 없는 맵: {miss}")
+    for w in miss:
+        key = norm(w)[:5]
+        print("  비슷한 이름:", w, "->", [m.get("name") for m in items if key and key in norm(m.get("name"))][:5])
 
 
 def main():

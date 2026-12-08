@@ -92,6 +92,20 @@ img.av{object-fit:contain;background:light-dark(#fff1b3,#2c2a1a)}
 .guide .mutd{color:#bdbdbd;font-size:13px}
 .guide .now{display:inline-block;background:var(--y);color:#121212;border-radius:8px;padding:2px 8px;font-weight:900;margin-left:6px;font-size:14px}
 .slot.me{outline:3px solid var(--y);outline-offset:2px}
+.ghead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ghead button{border:2px solid var(--ln);background:var(--card);border-radius:999px;padding:6px 12px;min-height:40px;font-weight:700}
+.ghead button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;margin-top:10px;max-height:min(62vh,560px);overflow:auto;padding:2px}
+.bgrid button{position:relative;border:2px solid var(--ln);background:var(--card);border-radius:12px;padding:6px 2px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:84px}
+.bgrid button .av{width:52px;height:52px}
+.bgrid button span.n{font-size:13px;line-height:1.15;text-align:center;word-break:keep-all}
+.bgrid button:hover:not(:disabled),.bgrid button:focus-visible{border-color:var(--y);background:light-dark(#fff6cc,#2a2610)}
+.bgrid button:disabled{opacity:.3;cursor:default}
+.bgrid button.ban::after{content:"";position:absolute;inset:0;border-radius:10px;background:linear-gradient(45deg,transparent 47%,var(--red) 47% 53%,transparent 53%)}
+.bgrid button .rk{position:absolute;top:2px;left:4px;font-size:12px;font-weight:900;background:var(--y);color:#121212;border-radius:6px;padding:0 5px}
+.mapimg{flex:none;width:clamp(84px,14vw,140px);border-radius:12px;border:3px solid var(--ln);background:var(--card)}
+.mhead{display:flex;gap:16px;align-items:center}
+.opts button img{display:block;width:96px;height:auto;margin:0 auto 6px;border-radius:8px}
 </style>
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="setupTitle"><div class="setup">
 <h2 id="setupTitle">드래프트 시작 설정</h2>
@@ -103,8 +117,8 @@ img.av{object-fit:contain;background:light-dark(#fff1b3,#2c2a1a)}
 <button class="btn pri" id="suGo" style="width:100%;margin-top:8px;font-size:18px">드래프트 시작</button>
 </div></div>
 <section class="band"><div class="wrap">
-<h2 id="mapTitle">드래프트</h2>
-<div class="mut" id="mapMeta"></div>
+<div class="mhead"><img class="mapimg" id="mapImg" alt="" hidden><div><h2 id="mapTitle">드래프트</h2>
+<div class="mut" id="mapMeta"></div></div></div>
 <div class="ctrl">
  <span class="step" id="setupSum"></span>
  <button class="btn pri" id="openSetup">설정 바꾸기</button>
@@ -121,6 +135,9 @@ img.av{object-fit:contain;background:light-dark(#fff1b3,#2c2a1a)}
 <div class="ctrl"><span class="step" id="stepTxt"></span>
  <div class="pick"><input id="q" placeholder="브롤러 검색 (한글/영문)" autocomplete="off" aria-label="브롤러 검색"><div class="dd" id="dd" role="listbox"></div></div>
 </div>
+<div class="ghead" role="group" aria-label="정렬"><span class="mut">눌러서 바로 선택 ·</span>
+ <button data-sort="rec" aria-pressed="true">추천순</button><button data-sort="use" aria-pressed="false">많이 쓰는 순</button><button data-sort="name" aria-pressed="false">가나다순</button></div>
+<div class="bgrid" id="bgrid"></div>
 </div></section>
 
 <style>
@@ -308,10 +325,11 @@ function renderRecs(){
   }).sort((a,b)=>b.score-a.score).slice(0,6);
   $('banRec').innerHTML=bans.map(({n,s,hold,best},i)=>`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span><br><span class="why">${esc(`가장 좋은 카운터 ${ko(best)}를 붙여도 ${ko(n)} 기준 ${pct(hold)}`)} · 사용률 ${pct(s.use)}</span></span><span class="num">${i+1}순위</span>${c==='ban'?btn(n,'밴'):''}</div>`).join('')||'<p class="mut">추천할 밴이 없습니다.</p>';
 
+  RANK=c==='ban'?banList(tk).map(x=>x.n):[];
   if(c==='ban'||!c){
     $('pickHead').textContent='픽 추천';
     $('pickSub').textContent=c?'밴을 다 넣으면 픽 순서에 맞춰 추천합니다.':'드래프트가 끝났습니다. 되돌리기로 다른 픽을 비교해 보세요.';
-    $('pickRec').innerHTML=c?'':`<p class="mut">${U.map(ko).join(', ')} vs ${E.map(ko).join(', ')}</p>`;return;
+    $('pickRec').innerHTML=c?'':`<p class="mut">${U.map(ko).join(', ')} vs ${E.map(ko).join(', ')}</p>`;renderGrid();return;
   }
   const enemy=c==='them',ord=ORDER();
   const enemyLeft=ord.slice(st+1).filter(x=>x==='them').length;
@@ -321,6 +339,7 @@ function renderRecs(){
     const r=enemy?rollout(U,[...E,n],t,st+1):rollout([...U,n],E,t,st+1);
     const reply=r.seq.find(x=>x[0]===(enemy?'us':'them'));return{n,s:stats(map,n),p:r.p,reply:reply&&reply[1]}});
   res.sort((a,b)=>enemy?a.p-b.p:b.p-a.p);
+  RANK=[...res.filter(x=>!x.s.joker),...res.filter(x=>x.s.joker)].map(x=>x.n);
   const main=res.filter(x=>!x.s.joker).slice(0,8),cut=main.length?main[main.length-1].p:.5;
   const jok=enemy?[]:res.filter(x=>x.s.joker&&x.p>cut).slice(0,3);
   if(enemy){
@@ -335,11 +354,13 @@ function renderRecs(){
     let rp='';if(reply){const v=vsInfo(map,n,reply);rp=enemy?` · 우리 대응: ${ko(reply)}`:` · 예상 상대 대응: ${ko(reply)}(${ko(n)} 기준 ${pct(v.wr)})`}
     return`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span><br><span class="why">${esc((w.length?w.join(' · '):`맵 승률 ${pct(s.adj)}`)+rp)}</span></span><span class="num">${pct(p)}</span>${btn(n,enemy?'입력':'픽')}</div>`};
   $('pickRec').innerHTML=main.map(row).join('')+(jok.length?`<p class="mut" style="margin:12px 0 4px"><b>조커픽 후보</b> · 사용률 ${pct(JOKER)} 미만이라 숙련자·상황픽 쏠림 가능성이 있어요.</p>`+jok.map(row).join(''):'');
+  renderGrid();
 }
 function bar(w){const x=Math.max(0,Math.min(100,(w*100-40)/30*100));return`<div class="wr"><span class="t"><i style="width:${x}%"></i></span><span>${pct(w)}</span></div>`}
 function renderTable(){
   const M=MAPS[map];
   $('mapTitle').textContent=`${mn(map)} · ${MODEKO[M.mode]}`;
+  const mi=$('mapImg');if(MAPIMG[map]){mi.src=MAPIMG[map];mi.alt=mn(map)+' 맵';mi.hidden=false}else mi.hidden=true;
   $('mapMeta').textContent=`${D.meta.source==='api'?'마스터 1~프로 경쟁전':'전체 랭크 경쟁전(임시)'} ${M.battles.toLocaleString()}판`;
   $('tblHead').textContent=`${mn(map)} 브롤러 통계`;
   const all_=M.b.map(b=>({n:b[0],s:stats(map,b[0])})).sort((a,b)=>b.s.adj-a.s.adj),rows=[...all_.filter(x=>!x.s.joker),...all_.filter(x=>x.s.joker)];
@@ -361,12 +382,12 @@ function renderBrawler(){
   $('vsBad').innerHTML=L.slice(-5).reverse().map(row).join('')||'<p class="mut">기록 부족</p>';
 }
 // ── 시작 설정 & 내 차례 가이드 ─────────────────────────────
-let me=1,setupDone=false,gTok=0;
+let me=1,setupDone=false,gTok=0,GSORT='rec',RANK=[],MAPIMG={};
 const mySlot=()=>ORDER().map((t,i)=>t==='us'?i:-1).filter(i=>i>=0)[me-1];
 function renderSetup(){
   const modes=Object.keys(MODEKO).filter(m=>Object.values(MAPS).some(x=>x.mode===m));
   $('suModes').innerHTML=modes.map(m=>`<button data-sm="${esc(m)}" aria-pressed="${m===mode}">${MODEKO[m]}</button>`).join('');
-  $('suMaps').innerHTML=Object.keys(MAPS).filter(k=>MAPS[k].mode===mode).sort((a,b)=>mn(a).localeCompare(mn(b),'ko')).map(k=>`<button data-sk="${esc(k)}" aria-pressed="${k===map}">${esc(mn(k))}</button>`).join('');
+  $('suMaps').innerHTML=Object.keys(MAPS).filter(k=>MAPS[k].mode===mode).sort((a,b)=>mn(a).localeCompare(mn(b),'ko')).map(k=>`<button data-sk="${esc(k)}" aria-pressed="${k===map}">${MAPIMG[k]?`<img src="${esc(MAPIMG[k])}" alt="" loading="lazy">`:''}${esc(mn(k))}</button>`).join('');
   $('suFp').innerHTML=[[true,'우리 팀 선픽','우리가 1픽'],[false,'상대 팀 선픽','상대가 1픽']].map(([v,l,d])=>`<button data-fp="${v}" aria-pressed="${fpUs===v}">${l}<small>${d}</small></button>`).join('');
   const slots=ORDER().map((t,i)=>t==='us'?i+1:0).filter(Boolean);
   $('suMe').innerHTML=[1,2,3].map(i=>`<button data-me="${i}" aria-pressed="${me===i}">${i}번째<small>전체 ${slots[i-1]}픽</small></button>`).join('');
@@ -421,6 +442,17 @@ function renderGuide(){
   setTimeout(()=>{if(tok===gTok)$('guide').innerHTML=buildGuide()},20);
 }
 function openSetup(){renderSetup();$('ov').classList.add('show')}
+function renderGrid(){
+  const tk=taken(),c=cur(),bset=new Set(S.bans);
+  document.querySelectorAll('[data-sort]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sort===GSORT));
+  const rk=new Map(RANK.map((n,i)=>[n,i]));
+  let L=[...ALL];
+  if(GSORT==='name')L.sort((a,b)=>ko(a).localeCompare(ko(b),'ko'));
+  else{const u=n=>stats(map,n).use;L.sort((a,b)=>GSORT==='rec'?((rk.has(a)?rk.get(a):999)-(rk.has(b)?rk.get(b):999))||(u(b)-u(a)):u(b)-u(a))}
+  L.sort((a,b)=>tk.has(a)-tk.has(b));
+  $('bgrid').innerHTML=L.map(n=>{const t=tk.has(n),r=rk.get(n);
+    return`<button data-add="${esc(n)}"${t||!c?' disabled':''}${bset.has(n)?' class="ban"':''} title="${esc(ko(n))}">${GSORT==='rec'&&!t&&r!==undefined&&r<3?`<span class="rk">${r+1}</span>`:''}${av(n)}<span class="n">${esc(ko(n))}</span></button>`}).join('');
+}
 function all(){renderModes();renderBoard();renderRecs();renderTable();renderBrawler();save()}
 function add(n){const c=cur();if(!c||taken().has(n))return;hist.push(JSON.stringify(S));if(c==='ban')S.bans.push(n);else S[c].push(n);$('q').value='';$('dd').style.display='none';renderBoard();renderRecs()}
 function showDD(){
@@ -444,6 +476,7 @@ function init(data){
   all();if(!setupDone)openSetup();
 }
 document.addEventListener('click',e=>{
+  const so=e.target.closest('[data-sort]');if(so){GSORT=so.dataset.sort;renderGrid();return}
   const sm=e.target.closest('[data-sm]');if(sm){mode=sm.dataset.sm;map=Object.keys(MAPS).filter(k=>MAPS[k].mode===mode).sort((a,b)=>mn(a).localeCompare(mn(b),'ko'))[0];renderSetup();return}
   const sk=e.target.closest('[data-sk]');if(sk){map=sk.dataset.sk;renderSetup();return}
   const fp=e.target.closest('[data-fp]');if(fp){fpUs=fp.dataset.fp==='true';renderSetup();return}
@@ -461,7 +494,7 @@ $('q').addEventListener('input',showDD);$('q').addEventListener('focus',showDD);
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=$('dd').querySelector('[data-add]');if(b)add(b.dataset.add)}if(e.key==='Escape')$('dd').style.display='none'});
 $('bsel').onchange=renderBrawler;
 const J=u=>fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.json()});
-Promise.all([J('data.json'),J('ko.json').catch(()=>null),J('assets/brawlers.json').catch(()=>null)]).then(([d,k,im])=>{if(k){KO=k.brawlers;MAPKO=k.maps;Object.assign(MODEKO,k.modes)}if(im)IMG=im;init(d)}).catch(err=>{$('srcNote').textContent='데이터를 불러오지 못했습니다: '+err.message});
+Promise.all([J('data.json'),J('ko.json').catch(()=>null),J('assets/brawlers.json').catch(()=>null),J('assets/maps.json').catch(()=>null)]).then(([d,k,im,mi])=>{if(mi)MAPIMG=mi;if(k){KO=k.brawlers;MAPKO=k.maps;Object.assign(MODEKO,k.modes)}if(im)IMG=im;init(d)}).catch(err=>{$('srcNote').textContent='데이터를 불러오지 못했습니다: '+err.message});
 }
 </script>
 </body></html>
