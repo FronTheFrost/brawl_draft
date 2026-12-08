@@ -189,7 +189,7 @@ tr.jk td{opacity:.55}
 <li id="srcLine"></li>
 <li>수집 방식: 브롤스타즈 공식 API의 전투 기록에서 경쟁전 경기만 골라, 6명 모두 마스터 1 이상(랭크 번호 19~22)인 경기만 집계합니다. 4시간마다 자동 갱신되고, 최근 14일 경기만 씁니다.</li>
 <li>보정 승률: 그 맵의 마스터+ 승률이 기본입니다. 판 수가 적으면 같은 모드의 마스터+ 승률, 그것도 적으면 그 브롤러의 마스터+ 전체 승률 쪽으로 당깁니다(각 단계 가상 150판). 전체 승률은 다시 50% 쪽으로 가상 1000판만큼 당겨서, 적게 쓰이는 브롤러가 숙련자 몇 명 덕에 높게 뜨지 않게 했습니다. 전체 랭크 통계는 더 이상 쓰지 않습니다.</li>
-<li>조커픽: 사용률 2% 미만 브롤러는 숙련자 원챔이나 상황 카운터픽으로 이긴 경기가 많아 승률이 부풀기 쉽습니다. 그래서 픽 추천 순위와 표에서 아래로 빼고 '조커픽'으로 따로 표시합니다.</li>
+<li>조커픽: 그 맵 사용률 4% 미만 브롤러는 숙련자 원챔이나 상황 카운터픽으로 이긴 경기가 많아 승률이 부풀기 쉽습니다. 그래서 주력 추천에서 빼고 '조커픽 후보'로 따로 보여 주고, 상대 예상 픽 계산에도 쓰지 않습니다.</li><li>근거 적음: 그 맵 기록이 150판 미만이거나 이미 나온 상대와 맞붙은 기록이 60판 미만이면 표시하고, 근거가 적은 픽만 판 수에 따라 순위를 조금 내립니다.</li><li>선점: 다른 후보를 골랐을 때 상대가 받아치려고 자주 가져가는 브롤러는, 우리가 먼저 가져가는 것만으로 이득이라 순위가 오릅니다. 추천에 '선점'으로 이유를 표시합니다.</li>
 <li>밴 추천: 우리가 선픽이면 상대가 6픽으로 우리 픽을 보고 카운터를 칠 수 있으므로, 이 맵에서 우리가 쓸 만한 상위 픽들을 상성으로 잡는 브롤러(카운터 위협)에 큰 비중을 둡니다. 상대가 선픽이면 우리가 마지막에 받아칠 수 있으므로, 최선의 카운터를 붙여도 버티는 브롤러에 큰 비중을 둡니다. 두 점수와 사용률을 표준화해 합칩니다.</li>
 <li>상성·시너지: 두 브롤러가 반대 팀(상성) 또는 같은 팀(시너지)으로 만난 판에서, 각자의 맵 승률로 예상되는 결과보다 얼마나 더 이겼는지를 잽니다. 기록이 적으면 "차이 없음" 쪽으로 강하게 당기고(모드 가상 150판, 맵 가상 60판), 모드 기록에서 맵 기록 쪽으로 옮겨 갑니다.</li><li>픽 추천: 1-2-2-1 순서를 따라 남은 픽을 끝까지 내다봅니다. 양쪽 모두 상대의 다음 대응까지 고려해 최선을 고른다고 가정하고(차례마다 유력 후보 3명씩 탐색), 이 픽을 했을 때 최종 예상 승률이 높은 순서로 보여 줍니다. 그래서 1픽은 받아치기 어려운 픽, 마지막 픽은 순수 카운터픽이 위로 옵니다.</li>
 <li>예상 승률은 각 브롤러 맵 승률에 상성(우리×상대 9쌍)과 시너지(같은 팀 3쌍씩)를 더한 근사치입니다. 플레이어 실력은 반영하지 않습니다.</li>
@@ -216,7 +216,7 @@ let D,MAPS,G={},ALL=[],TOT=0;
 
 // 보정: 맵 기록 → (부족하면) 같은 모드 기록 → (부족하면) 마스터+ 전체 기록 → 50% 순으로 기댄다.
 // 전체 기록 단계는 1000판을 섞어서, 적게 쓰이는 브롤러(숙련자·조커픽 쏠림)가 높게 뜨지 않게 한다.
-const K1=1000,K2=150,K3=150,JOKER=.02;let MODEST={},_gc={};
+const K1=1000,K2=150,K3=150,JOKER=.04;let MODEST={},_gc={};
 function stats(map,n){
   const M=MAPS[map],r=M.idx[n],w=r?r[1]:0,g=r?r[2]:0;
   const gl=G[n]||{w:0,g:0},ga=(gl.w+.5*K1)/(gl.g+K1);
@@ -333,7 +333,12 @@ function renderRecs(){
   const res=cands.map(n=>{const t=new Set(tk);t.add(n);
     const r=enemy?rollout(U,[...E,n],t,st+1):rollout([...U,n],E,t,st+1);
     const reply=r.seq.find(x=>x[0]===(enemy?'us':'them'));return{n,s:stats(map,n),p:r.p,reply:reply&&reply[1]}});
-  res.sort((a,b)=>enemy?a.p-b.p:b.p-a.p);
+  // 근거가 적을수록 순위에서 조금 깎는다: 맵 판 수와, 이미 나온 상대와의 맞대결 판 수 기준
+  res.forEach(x=>{const vg=E.length?Math.min(...E.map(e=>{const v=vsInfo(map,x.n,e);return v.g+v.gm})):999;
+    x.thin=x.s.games<150||vg<60;x.pen=x.thin?.6*Math.sqrt(.25/(x.s.games+150))+(E.length?.6*Math.sqrt(.25/(vg+60)):0):0});
+  // 다른 후보들의 '예상 상대 대응'으로 자주 나오는 브롤러 = 상대 핵심 픽 → 먼저 가져가면 선점
+  const replyCnt={};res.slice(0,12).forEach(x=>{if(x.reply)replyCnt[x.reply]=(replyCnt[x.reply]||0)+1});
+  res.sort((a,b)=>enemy?a.p-b.p:(b.p-b.pen)-(a.p-a.pen));
   RANK=[...res.filter(x=>!x.s.joker),...res.filter(x=>x.s.joker)].map(x=>x.n);
   const main=res.filter(x=>!x.s.joker).slice(0,8),cut=main.length?main[main.length-1].p:.5;
   const jok=enemy?[]:res.filter(x=>x.s.joker&&x.p>cut).slice(0,3);
@@ -344,10 +349,10 @@ function renderRecs(){
     $('pickHead').textContent=enemyLeft===0?'카운터픽 (상대 조합 확정)':E.length===0?'1픽: 받아치기 어려운 픽':'상성 픽 (다음 상대 대응까지 계산)';
     $('pickSub').textContent=enemyLeft===0?'상대 3명이 다 보여서 상성과 조합만 보고 고르면 됩니다.':E.length===0?'맵에서 강하면서, 상대가 다음 픽으로 받아쳐도 덜 손해 보는 순. 숫자는 남은 픽을 양쪽이 최선으로 골랐을 때 우리 예상 승률.':`지금 상대 픽을 받아치면서, 이후 상대 ${enemyLeft}픽의 대응까지 계산한 순. 숫자는 최종 예상 승률.`;
   }
-  const row=({n,s,p,reply})=>{
-    const w=enemy?why(n,U,E):why(n,E,U);
+  const row=x=>{const{n,s,p,reply}=x;
+    const w=enemy?why(n,U,E):why(n,E,U);if(!enemy&&(replyCnt[n]||0)>=3)w.unshift(`선점: 다른 픽을 하면 상대가 ${jo(ko(n),'을','를')} 가져가 받아치는 경우가 많음`);
     let rp='';if(reply){const v=vsInfo(map,n,reply);rp=enemy?` · 우리 대응: ${ko(reply)}`:` · 예상 상대 대응: ${ko(reply)}(${ko(n)} 기준 ${pct(v.wr)})`}
-    return`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span><br><span class="why">${esc((w.length?w.join(' · '):`맵 승률 ${pct(s.adj)}`)+rp)}</span></span><span class="num">${pct(p)}</span>${btn(n,enemy?'입력':'픽')}</div>`};
+    return`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span>${x.thin&&!enemy?'<span class="tag">근거 적음</span>':''}<br><span class="why">${esc((w.length?w.join(' · '):`맵 승률 ${pct(s.adj)}`)+rp)}</span></span><span class="num">${pct(p)}</span>${btn(n,enemy?'입력':'픽')}</div>`};
   $('pickRec').innerHTML=main.map(row).join('')+(jok.length?`<p class="mut" style="margin:12px 0 4px"><b>조커픽 후보</b> · 사용률 ${pct(JOKER)} 미만이라 숙련자·상황픽 쏠림 가능성이 있어요.</p>`+jok.map(row).join(''):'');
   renderGrid();
 }
@@ -366,7 +371,7 @@ function renderBrawler(){
   $('bglob').textContent=g?`전체 승률 ${pct(g.w/g.g)} · ${g.g.toLocaleString()}판 · 픽률 ${pct(g.g/TOT)}`:'';
   const rows=Object.entries(MAPS).map(([k,M])=>{const r=M.idx[n];return r?{k,M,r,s:stats(k,n)}:null}).filter(Boolean).sort((a,b)=>(a.s.joker-b.s.joker)||(b.s.adj-a.s.adj));
   $('btbl').innerHTML=rows.map(({k,M,r,s})=>`<tr${s.joker?' class="jk"':''}><td><b>${esc(mn(k))}</b>${s.joker?'<span class="tag">조커픽</span>':''}</td><td>${MODEKO[M.mode]}</td><td>${bar(r[1]/r[2])}</td><td class="n">${pct(s.use)}</td><td class="n">${r[2].toLocaleString()}</td></tr>`).join('')||`<tr><td colspan="5" class="mut">맵 기록이 없습니다.</td></tr>`;
-  $('bnote').textContent='보정 승률 순 정렬. 그 맵 사용률 2% 미만은 조커픽으로 아래쪽에 흐리게 표시합니다.';
+  $('bnote').textContent='보정 승률 순 정렬. 그 맵 사용률 4% 미만은 조커픽으로 아래쪽에 흐리게 표시합니다.';
   const md=MAPS[map].mode;$('vsHead').textContent=`상성 · ${mn(map)}`;
   const V=D.vs[md];
   if((!V||!Object.keys(V).length)&&!(D.vsMap&&D.vsMap[map])){$('vsWrap').style.display='none';$('vsNote').textContent='상성 데이터는 마스터+ 자동 수집이 시작되면 채워집니다.';return}
@@ -418,7 +423,8 @@ function advance(U,E,tk,from,to){
 }
 function bestAt(U,E,tk,slot,k){
   const imm=ALL.filter(n=>!tk.has(n)&&stats(map,n).games>=20&&!stats(map,n).joker).map(n=>[n,prob([...U,n],E)]).sort((a,b)=>b[1]-a[1]).slice(0,14);
-  return imm.map(([n])=>{const t=new Set(tk);t.add(n);return{n,p:rollout([...U,n],E,t,slot+1).p}}).sort((a,b)=>b.p-a.p).slice(0,k);
+  const pen=n=>{const g=stats(map,n).games,vg=E.length?Math.min(...E.map(e=>{const v=vsInfo(map,n,e);return v.g+v.gm})):999;return g<150||vg<60?.6*Math.sqrt(.25/(g+150))+(E.length?.6*Math.sqrt(.25/(vg+60)):0):0};
+  return imm.map(([n])=>{const t=new Set(tk);t.add(n);return{n,p:rollout([...U,n],E,t,slot+1).p,q:pen(n)}}).sort((a,b)=>(b.p-b.q)-(a.p-a.q)).slice(0,k);
 }
 const gi=(n,right,sub)=>`<div class="gi">${av(n)}<span><b style="color:#fff">${esc(ko(n))}</b>${sub?`<br><span class="mutd">${esc(sub)}</span>`:''}</span><span class="p">${right}</span></div>`;
 function buildGuide(){
