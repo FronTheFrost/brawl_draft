@@ -2,7 +2,7 @@ name: 마스터+ 통계 갱신
 
 on:
   schedule:
-    - cron: "17 */4 * * *"   # 4시간마다
+    - cron: "43 1-23/2 * * *"   # 2시간마다 43분(정각을 피해야 GitHub가 덜 건너뜀)
   workflow_dispatch:           # Actions 탭에서 수동 실행
     inputs:
       max_players:
