@@ -24,12 +24,14 @@ BASE = os.environ.get("BS_API_BASE", "https://bsproxy.royaleapi.dev/v1").rstrip(
 KEY = os.environ.get("BRAWL_API_KEY", "")
 MIN_RANK = int(os.environ.get("MIN_RANK", "19"))
 WINDOW_DAYS = int(os.environ.get("WINDOW_DAYS", "14"))
-MAX_PLAYERS = int(os.environ.get("MAX_PLAYERS", "4000"))
+MAX_PLAYERS = int(os.environ.get("MAX_PLAYERS") or "6000")
+WORKERS = int(os.environ.get("WORKERS") or "10")
 RANKED_TYPES = {"soloRanked", "teamRanked"}
 MODES = {"gemGrab": "Gem Grab", "brawlBall": "Brawl Ball", "heist": "Heist",
          "bounty": "Bounty", "hotZone": "Hot Zone", "knockout": "Knockout"}
 SEED_COUNTRIES = ["global", "KR", "JP", "US", "BR", "DE", "FR", "ES", "IT", "TR", "RU", "MX", "PL", "GB", "CN", "TW"]
-VS_MIN_GAMES = 20
+VS_MIN_GAMES = 10      # 모드별 상성: 이 판 수 이상인 조합만 저장
+VSMAP_MIN_GAMES = 4    # 맵별 상성
 
 
 def api(path, tries=4):
@@ -126,23 +128,36 @@ def collect():
     print(f"seed {len(seeds)}명, 기존 풀 {len(players)}명", flush=True)
 
     known = sorted(players, key=lambda t: players[t], reverse=True)
-    queue = list(dict.fromkeys(known + sorted(seeds)))[:MAX_PLAYERS]
+    queue = list(dict.fromkeys(known + sorted(seeds)))
+    done = set()
 
     def job(tag):
         return tag, api(f"/players/{tag_path(tag)}/battlelog")
 
-    added = 0
-    with ThreadPoolExecutor(max_workers=8) as ex:
-        for n, (tag, log) in enumerate(ex.map(job, queue), 1):
-            for row, tags in extract(tag, log):
-                if row[0] not in battles:
-                    battles[row[0]] = row
-                    added += 1
-                for t in tags:
-                    if players.get(t, "") < row[1]:
-                        players[t] = row[1]
-            if n % 500 == 0:
-                print(f"  {n}/{len(queue)} 조회, 새 경기 {added}", flush=True)
+    # 눈덩이 방식: 한 바퀴 돌며 새로 발견한 마스터+ 플레이어를 다음 바퀴에 조회. MAX_PLAYERS 명까지.
+    added, rnd, start = 0, 0, time.time()
+    while queue and len(done) < MAX_PLAYERS:
+        rnd += 1
+        batch = [t for t in queue if t not in done][: MAX_PLAYERS - len(done)]
+        if not batch:
+            break
+        found = []
+        print(f"{rnd}바퀴: {len(batch)}명 조회", flush=True)
+        with ThreadPoolExecutor(max_workers=WORKERS) as ex:
+            for n, (tag, log) in enumerate(ex.map(job, batch), 1):
+                done.add(tag)
+                for row, tags in extract(tag, log):
+                    if row[0] not in battles:
+                        battles[row[0]] = row
+                        added += 1
+                    for t in tags:
+                        if t not in players and t not in done:
+                            found.append(t)
+                        if players.get(t, "") < row[1]:
+                            players[t] = row[1]
+                if n % 1000 == 0:
+                    print(f"  {n}/{len(batch)} 조회, 새 경기 {added}, {int(time.time()-start)}초", flush=True)
+        queue = list(dict.fromkeys(found))
 
     cutoff = now - timedelta(days=WINDOW_DAYS)
     battles = {k: v for k, v in battles.items() if parse_time(v[1]) >= cutoff}
@@ -155,7 +170,7 @@ def collect():
 
 
 def aggregate(rows):
-    maps, glob, vs = {}, {}, {}
+    maps, glob, vs, vsm = {}, {}, {}, {}
     times = []
     for _, t, mode, mp, w, l, _r in rows:
         times.append(t)
@@ -165,16 +180,18 @@ def aggregate(rows):
             for n in team:
                 s = M["b"].setdefault(n, [0, 0]); s[0] += won; s[1] += 1
                 g = glob.setdefault(n, [0, 0]); g[0] += won; g[1] += 1
-        V = vs.setdefault(MODES[mode], {})
+        V, VM = vs.setdefault(MODES[mode], {}), vsm.setdefault(mp, {})
         for a in w:
             for b in l:
                 x, y = sorted((a, b))
-                s = V.setdefault(x + "|" + y, [0, 0])
-                s[0] += 1 if a == x else 0
-                s[1] += 1
+                for T in (V, VM):
+                    s = T.setdefault(x + "|" + y, [0, 0])
+                    s[0] += 1 if a == x else 0
+                    s[1] += 1
     for M in maps.values():
         M["b"] = sorted(([n, *s] for n, s in M["b"].items()), key=lambda r: -r[2])
     vs = {m: {k: s for k, s in V.items() if s[1] >= VS_MIN_GAMES} for m, V in vs.items()}
+    vsm = {m: {k: s for k, s in V.items() if s[1] >= VSMAP_MIN_GAMES} for m, V in vsm.items()}
     fmt = lambda s: f"{s[0:4]}-{s[4:6]}-{s[6:8]}"
     return {
         "meta": {
@@ -185,6 +202,7 @@ def aggregate(rows):
         "maps": maps,
         "global": sorted(([n, *s] for n, s in glob.items()), key=lambda r: -r[2]),
         "vs": vs,
+        "vsMap": vsm,
     }
 
 
