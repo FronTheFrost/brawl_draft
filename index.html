@@ -151,7 +151,7 @@ img.av{object-fit:contain;background:light-dark(#fff1b3,#2c2a1a)}
 .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;background:light-dark(#efe7c8,#2d2d33);margin-left:4px;vertical-align:1px}
 </style>
 <section class="band" style="padding-top:0"><div class="wrap two">
- <div class="panel"><h2>밴 추천</h2><p class="mut" style="margin-top:0">우리가 가장 잘 받아치는 브롤러를 골라도 우위가 남는, 카운터가 마땅치 않은 픽 순. 자주 나오는 브롤러일수록 위로. 한 명씩 1밴씩 나눠 쓰세요.</p><div id="banRec"></div></div>
+ <div class="panel"><h2>밴 추천</h2><p class="mut" style="margin-top:0">픽 순서에 따라 달라요. 우리 선픽이면 상대 마지막 카운터픽 후보를, 상대 선픽이면 받아치기 어려운 강캐를 먼저 지웁니다. 자주 나오는 브롤러일수록 위로.</p><div id="banRec"></div></div>
  <div class="panel"><h2 id="pickHead">픽 추천</h2><p class="mut" style="margin-top:0" id="pickSub">이 맵 승률(표본 보정) 순. 밴·픽된 브롤러는 빠집니다.</p><div id="pickRec"></div></div>
 </div></section>
 
@@ -190,7 +190,7 @@ tr.jk td{opacity:.55}
 <li>수집 방식: 브롤스타즈 공식 API의 전투 기록에서 경쟁전 경기만 골라, 6명 모두 마스터 1 이상(랭크 번호 19~22)인 경기만 집계합니다. 4시간마다 자동 갱신되고, 최근 14일 경기만 씁니다.</li>
 <li>보정 승률: 그 맵의 마스터+ 승률이 기본입니다. 판 수가 적으면 같은 모드의 마스터+ 승률, 그것도 적으면 그 브롤러의 마스터+ 전체 승률 쪽으로 당깁니다(각 단계 가상 150판). 전체 승률은 다시 50% 쪽으로 가상 1000판만큼 당겨서, 적게 쓰이는 브롤러가 숙련자 몇 명 덕에 높게 뜨지 않게 했습니다. 전체 랭크 통계는 더 이상 쓰지 않습니다.</li>
 <li>조커픽: 사용률 2% 미만 브롤러는 숙련자 원챔이나 상황 카운터픽으로 이긴 경기가 많아 승률이 부풀기 쉽습니다. 그래서 픽 추천 순위와 표에서 아래로 빼고 '조커픽'으로 따로 표시합니다.</li>
-<li>밴 추천: 그 브롤러를 상대가 골랐을 때 우리가 낼 수 있는 최선의 카운터와 맞붙여, 그래도 상대에게 남는 우위가 큰 순서입니다(사용률이 높을수록 가중).</li>
+<li>밴 추천: 우리가 선픽이면 상대가 6픽으로 우리 픽을 보고 카운터를 칠 수 있으므로, 이 맵에서 우리가 쓸 만한 상위 픽들을 상성으로 잡는 브롤러(카운터 위협)에 큰 비중을 둡니다. 상대가 선픽이면 우리가 마지막에 받아칠 수 있으므로, 최선의 카운터를 붙여도 버티는 브롤러에 큰 비중을 둡니다. 두 점수와 사용률을 표준화해 합칩니다.</li>
 <li>상성·시너지: 두 브롤러가 반대 팀(상성) 또는 같은 팀(시너지)으로 만난 판에서, 각자의 맵 승률로 예상되는 결과보다 얼마나 더 이겼는지를 잽니다. 기록이 적으면 "차이 없음" 쪽으로 강하게 당기고(모드 가상 150판, 맵 가상 60판), 모드 기록에서 맵 기록 쪽으로 옮겨 갑니다.</li><li>픽 추천: 1-2-2-1 순서를 따라 남은 픽을 끝까지 내다봅니다. 양쪽 모두 상대의 다음 대응까지 고려해 최선을 고른다고 가정하고(차례마다 유력 후보 3명씩 탐색), 이 픽을 했을 때 최종 예상 승률이 높은 순서로 보여 줍니다. 그래서 1픽은 받아치기 어려운 픽, 마지막 픽은 순수 카운터픽이 위로 옵니다.</li>
 <li>예상 승률은 각 브롤러 맵 승률에 상성(우리×상대 9쌍)과 시너지(같은 팀 3쌍씩)를 더한 근사치입니다. 플레이어 실력은 반영하지 않습니다.</li>
 <li>드래프트 순서: 밴 6개(팀당 3) 후 픽 1-2-2-1.</li>
@@ -317,15 +317,9 @@ function renderRecs(){
   renderGuide();
   const c=cur(),tk=taken(),st=step(),U=S.us,E=S.them;
   const btn=(n,l)=>`<button data-add="${esc(n)}">${l}</button>`;
-  // 밴: 우리가 가장 잘 받아치는 픽을 골라도 상대에게 남는 우위가 큰 브롤러(= 카운터가 마땅치 않은 픽)
-  const pool=basePool(map);
-  const bans=pool.filter(n=>!tk.has(n)).map(n=>{
-    let best=null,bp=-1;for(const c2 of pool){if(c2===n||tk.has(c2))continue;const p=prob([c2],[n]);if(p>bp){bp=p;best=c2}}
-    const u=stats(map,n).use;return{n,s:stats(map,n),hold:1-bp,best,score:(1-bp)+.04*Math.min(u,.5)};
-  }).sort((a,b)=>b.score-a.score).slice(0,6);
-  $('banRec').innerHTML=bans.map(({n,s,hold,best},i)=>`<div class="rec">${av(n)}<span><b>${esc(ko(n))}</b><span class="tag">${s.tier}</span><br><span class="why">${esc(`가장 좋은 카운터 ${ko(best)}를 붙여도 ${ko(n)} 기준 ${pct(hold)}`)} · 사용률 ${pct(s.use)}</span></span><span class="num">${i+1}순위</span>${c==='ban'?btn(n,'밴'):''}</div>`).join('')||'<p class="mut">추천할 밴이 없습니다.</p>';
-
-  RANK=c==='ban'?banList(tk).map(x=>x.n):[];
+  const BL=banList(tk),bans=BL.slice(0,6);
+  $('banRec').innerHTML=bans.map((x,i)=>`<div class="rec">${av(x.n)}<span><b>${esc(ko(x.n))}</b><span class="tag">${stats(map,x.n).tier}</span><br><span class="why">${esc(banWhy(x))} · 사용률 ${pct(x.use)}</span></span><span class="num">${i+1}순위</span>${c==='ban'?btn(x.n,'밴'):''}</div>`).join('')||'<p class="mut">추천할 밴이 없습니다.</p>';
+  RANK=c==='ban'?BL.map(x=>x.n):[];
   if(c==='ban'||!c){
     $('pickHead').textContent='픽 추천';
     $('pickSub').textContent=c?'밴을 다 넣으면 픽 순서에 맞춰 추천합니다.':'드래프트가 끝났습니다. 되돌리기로 다른 픽을 비교해 보세요.';
@@ -394,11 +388,27 @@ function renderSetup(){
   const st=slots[me-1];
   $('suNote').textContent=st===1?'1픽: 상대가 받아치기 어려운 픽을 추천해요.':st===6?'마지막 픽: 상대 3명을 다 보고 카운터를 고르면 돼요.':`전체 ${st}픽: 그 전에 나온 상대 픽을 받아치면서, 이후 상대 대응까지 계산해서 추천해요.`;
 }
+// 밴은 픽 순서에 따라 노리는 게 다르다.
+//  - 우리가 선픽(상대가 마지막 6픽): 우리 픽을 다 보고 고르는 상대의 "카운터픽 후보"를 지운다.
+//  - 상대가 선픽(우리가 마지막 픽): 상대가 먼저 들고 와도 받아치기 어려운 "블라인드 강캐"를 지운다.
 function banList(tk){
-  const pool=basePool(map);
-  return pool.filter(n=>!tk.has(n)).map(n=>{let best=null,bp=-1;for(const c2 of pool){if(c2===n||tk.has(c2))continue;const p=prob([c2],[n]);if(p>bp){bp=p;best=c2}}
-    return{n,hold:1-bp,best,score:(1-bp)+.04*Math.min(stats(map,n).use,.5)}}).sort((a,b)=>b.score-a.score);
+  const pool=basePool(map).filter(n=>!tk.has(n));
+  const ours=pool.map(n=>({n,s:stats(map,n)})).sort((a,b)=>b.s.adj-a.s.adj).slice(0,10);
+  const wsum=ours.reduce((t,x)=>t+x.s.use+.05,0);
+  const rows=pool.map(n=>{
+    let best=null,bp=-1;for(const c2 of pool){if(c2===n)continue;const p=prob([c2],[n]);if(p>bp){bp=p;best=c2}}
+    let threat=0;const victims=[];
+    for(const o of ours){if(o.n===n)continue;const d=vsInfo(map,n,o.n).wr-sig(L_(map,n)-L_(map,o.n));if(d>0){threat+=(o.s.use+.05)/wsum*d;if(d>.02)victims.push([o.n,d])}}
+    victims.sort((a,b)=>b[1]-a[1]);
+    return{n,hold:1-bp,best,threat,victims:victims.slice(0,2).map(v=>v[0]),use:stats(map,n).use};
+  });
+  const z=k=>{const v=rows.map(r=>r[k]),m=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1;rows.forEach(r=>r['z'+k]=(r[k]-m)/sd)};
+  z('hold');z('threat');z('use');
+  const wt=fpUs?.6:.25,wh=fpUs?.4:.75;
+  rows.forEach(r=>{r.score=wh*r.zhold+wt*r.zthreat+.35*r.zuse;r.kind=wt*r.zthreat>wh*r.zhold&&r.victims.length?'counter':'blind'});
+  return rows.sort((a,b)=>b.score-a.score);
 }
+const banWhy=x=>x.kind==='counter'?`상대 마지막 카운터픽 후보 · 우리 ${x.victims.map(ko).join(', ')}에게 강함`:`카운터 ${ko(x.best)}를 붙여도 ${ko(x.n)} 기준 ${pct(x.hold)}`;
 function advance(U,E,tk,from,to){
   U=[...U];E=[...E];tk=new Set(tk);if(from>=to)return{U,E,tk,seq:[]};
   const seq=rollout(U,E,tk,from).seq.slice(0,to-from);
@@ -417,7 +427,7 @@ function buildGuide(){
   const box=[];
   if(c==='ban'){
     const B=banList(tk).slice(0,3);
-    box.push(`<div class="gb"><b>내 밴</b><div class="mutd">팀원과 겹치지 않게 위에서부터 하나씩</div>${B.map((x,i)=>gi(x.n,i===0?'추천':'대안',`최선 카운터 ${ko(x.best)} 상대로도 ${pct(x.hold)}`)).join('')}</div>`);
+    box.push(`<div class="gb"><b>내 밴</b><div class="mutd">${fpUs?'우리가 선픽이라 상대가 마지막에 카운터를 칩니다. 우리 픽을 잡는 카운터를 지우세요.':'상대가 선픽이라 우리가 마지막에 받아칠 수 있습니다. 받아치기 어려운 강캐를 지우세요.'} 팀원과 겹치지 않게 위에서부터.</div>${B.map((x,i)=>gi(x.n,i===0?'추천':'대안',banWhy(x))).join('')}</div>`);
   }
   if(st<=ms&&c){
     const a=advance(S.us,S.them,tk,st,ms),picks=bestAt(a.U,a.E,a.tk,ms,4);
